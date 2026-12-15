@@ -105,12 +105,7 @@ func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, 
 	}
 
 	if err == nil && envelope.Outcome == operation.OutcomeValidated {
-		var candidate operation.RepairCandidate
-
-		candidate, _, err = VerifyRepairCandidateBundle(candidatePath, envelope)
-		if err == nil {
-			err = checkCandidateAttemptSummary(envelope, candidate)
-		}
+		_, err = validatedCandidate(candidatePath, envelope)
 	}
 
 	if err == nil {
@@ -122,6 +117,25 @@ func normalizeRepairEnvelope(raw []byte, request Request, candidatePath string, 
 	}
 
 	return envelope
+}
+
+// Validate each read of a worker-owned archive, including the bytes copied to public evidence.
+func validatedCandidate(path string, envelope operation.Envelope) ([]byte, error) {
+	data, err := workerprocess.ReadFile(path, operation.MaxRepairCandidateZIPBytes)
+	if err != nil {
+		return nil, err
+	}
+
+	bundle, err := operation.DecodeCandidateBundle(data, envelope)
+	if err != nil {
+		return nil, fmt.Errorf("verify repair candidate: %w", err)
+	}
+
+	if err := checkCandidateAttemptSummary(envelope, bundle.Manifest); err != nil {
+		return nil, err
+	}
+
+	return data, nil
 }
 
 func (r Request) expected(stepOutcome operation.StepOutcome, occurredAt time.Time) operation.Expected {

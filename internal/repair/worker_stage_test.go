@@ -19,12 +19,12 @@ import (
 )
 
 type stagedRepairFixture struct {
-	archive    string
-	candidate  operation.RepairCandidate
-	validation operation.Envelope
-	record     databranch.OperationRecord
-	audit      databranch.AuditRecord
-	now        time.Time
+	archive   string
+	candidate operation.RepairCandidate
+	durableCandidate
+	record databranch.OperationRecord
+	audit  databranch.AuditRecord
+	now    time.Time
 }
 
 func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
@@ -112,8 +112,13 @@ func buildStagedRepairWorkflowFixture(t *testing.T, workflow string) stagedRepai
 		t.Fatal(err)
 	}
 
+	bundle, err := operation.DecodeCandidateBundle(archive.Bytes(), validation)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	fixture := stagedRepairFixture{
-		archive: archivePath, candidate: manifest, validation: validation, now: now,
+		archive: archivePath, candidate: manifest, durableCandidate: durableCandidate{validation: validation, bundle: bundle}, now: now,
 		record: databranch.OperationRecord{
 			SchemaVersion: databranch.RecordSchemaVersion, TerminalEventID: validation.EventID,
 			Events: []databranch.EventReference{{EventID: validation.EventID, PayloadDigest: digest, Outcome: validation.Outcome, Status: validation.Status, OccurredAt: validation.OccurredAt}},
@@ -158,9 +163,9 @@ func (f stagedRepairFixture) stageCandidate(t *testing.T, writable bool) (operat
 	t.Helper()
 
 	stager := &stagingRecorder{}
-	options := stageOptions{attempt: 3, archive: f.archive, root: t.TempDir(), canWrite: writable, now: f.now}
+	options := stageOptions{attempt: 3, root: t.TempDir(), canWrite: writable, now: f.now}
 
-	stage, err := stagePublishedRepair(t.Context(), stager, f.record, f.audit, f.validation, options)
+	stage, err := stagePublishedRepair(t.Context(), stager, f.record, f.audit, f.durableCandidate, options)
 	if err != nil {
 		t.Fatalf("execute trusted stage: %v", err)
 	}
@@ -243,7 +248,8 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 	fixture := buildStagedRepairFixture(t)
 	for _, name := range []string{"no patch", "wrong operation", "unaccepted", "changed payload", "wrong terminal event", "expired", "no change", "at expiry"} {
 		t.Run(name, func(t *testing.T) {
-			validation, audit, record := fixture.validation, fixture.audit, fixture.record
+			published, audit, record := fixture.durableCandidate, fixture.audit, fixture.record
+			validation := &published.validation
 			now := fixture.now
 
 			switch name {
@@ -267,7 +273,7 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 
 			stager := &stagingRecorder{}
 
-			_, err := stagePublishedRepair(t.Context(), stager, record, audit, validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: now})
+			_, err := stagePublishedRepair(t.Context(), stager, record, audit, published, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: now})
 			if !errors.Is(err, errStagingPublication) || len(stager.inputs) != 0 {
 				t.Fatalf("invalid validation reached GitHub: %v %+v", err, stager.inputs)
 			}
@@ -283,11 +289,13 @@ func TestTrustedStagingRejectsCorruptArchiveBeforeEffects(t *testing.T) {
 		t.Fatalf("write corrupt archive fixture: %v", err)
 	}
 
-	stager := &stagingRecorder{}
+	validation := fixture.validation
+	validation.Actor = fixture.audit.Entry.Actor
+	fixture.record.Operation.Owner = &operation.ClaimOwner{Run: *validation.Run, Ref: "refs/heads/main"}
 
-	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, stageOptions{attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now})
-	if err != nil || stage.Outcome != operation.OutcomeWorkerError || len(stager.inputs) != 0 {
-		t.Fatalf("corrupt archive reached GitHub: %s %v %+v", stage.Outcome, err, stager.inputs)
+	files, _ := publishedRepairFiles(t, fixture, validation)
+	if _, err := readDurableCandidate(t.Context(), files, validation.Run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record); !errors.Is(err, operation.ErrInvalid) {
+		t.Fatalf("corrupt archive: %v", err)
 	}
 }
 
@@ -298,7 +306,7 @@ func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
 	stager := &stagingRecorder{}
 	checks := 0
 	options := stageOptions{
-		attempt: 3, archive: fixture.archive, root: t.TempDir(), canWrite: true, now: fixture.now,
+		attempt: 3, root: t.TempDir(), canWrite: true, now: fixture.now,
 		authorize: func(_ context.Context, expiresAt time.Time) error {
 			checks++
 			if !expiresAt.Equal(fixture.validation.Evidence[0].ExpiresAt) || checks > 1 {
@@ -309,7 +317,7 @@ func TestPublishedStageRechecksScopeBeforeWriting(t *testing.T) {
 		},
 	}
 
-	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.validation, options)
+	stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, fixture.durableCandidate, options)
 	if err != nil || stage.Outcome != operation.OutcomeWorkerError || stage.Staging.Proposal != nil || checks != 2 {
 		t.Fatalf("staging recheck outcome=%s, err=%v, checks=%d", stage.Outcome, err, checks)
 	}
@@ -347,23 +355,18 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 		t.Fatal("another run was allowed to stage the candidate")
 	}
 
-	read, archive, err := readDurableCandidate(t.Context(), files, run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record)
-	if err != nil || !bytes.Equal(archive, fixtureArchive) || read.Run.Attempt != 2 {
+	read, err := readDurableCandidate(t.Context(), files, run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record)
+	if err != nil || read.validation.Evidence[0].Digest != operation.PayloadDigest(fixtureArchive) || read.validation.Run.Attempt != 2 {
 		t.Fatalf("could not read exact durable candidate: %v", err)
 	}
 
 	directory := t.TempDir()
 
-	filename := filepath.Join(directory, "published.zip")
-	if err := os.WriteFile(filename, archive, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	for _, writable := range []bool{false, true} {
 		stager := &stagingRecorder{}
 
 		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, read, stageOptions{
-			attempt: run.Attempt, archive: filename, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
+			attempt: run.Attempt, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
 		})
 		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt {
 			t.Fatalf("stage binding after upload expiry = %+v, err=%v", stage, err)

@@ -17,15 +17,16 @@ var (
 )
 
 type stageOptions struct {
-	attempt   int
-	archive   string
+	attempt int
+
 	root      string
 	canWrite  bool
 	now       time.Time
 	authorize func(context.Context, time.Time) error
 }
 
-func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.OperationRecord, audit databranch.AuditRecord, validation operation.Envelope, options stageOptions) (operation.Envelope, error) {
+func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.OperationRecord, audit databranch.AuditRecord, candidate durableCandidate, options stageOptions) (operation.Envelope, error) {
+	validation := candidate.validation
 	if !validation.EligibleForStaging() || validation.Run.Attempt > options.attempt || audit.EventID != validation.EventID ||
 		audit.Entry.OperationID != validation.OperationID || audit.Entry.Outcome != operation.OutcomeValidated ||
 		audit.Entry.Run == nil || *audit.Entry.Run != *validation.Run || !audit.Accepted {
@@ -83,7 +84,7 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.
 		stage.Outcome, stage.Status = operation.OutcomeWorkerError, operation.StatusFailed
 		stage.Reason = "The finding or its validation evidence is no longer eligible for staging"
 	} else {
-		result, outcome, reason, err := StageRepair(ctx, stager, validation, options.archive, options.root, options.canWrite, authorize)
+		result, outcome, reason, err := stageRepair(ctx, stager, candidate.bundle, options.root, options.canWrite, authorize)
 		if err != nil {
 			return operation.Envelope{}, err
 		}

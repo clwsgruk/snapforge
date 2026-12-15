@@ -77,29 +77,18 @@ func safeCandidateMember(name string) bool {
 		!strings.ContainsRune(name, '\x00')
 }
 
-// VerifyRepairCandidateBundle verifies the exact archive against the published
-// repair envelope and returns the manifest and complete patch. Staging must
-// still apply the patch at the pinned base and verify the tree and commit plan.
-func VerifyRepairCandidateBundle(filename string, envelope operation.Envelope) (operation.RepairCandidate, []byte, error) {
-	manifest, patch, digest, err := readCandidateArchive(filename)
-	if err == nil {
-		err = manifest.ValidateForEnvelope(envelope, digest)
-	}
-
-	if err != nil {
-		return operation.RepairCandidate{}, nil, err
-	}
-
-	return manifest, patch, nil
-}
-
 func verifyCandidateArchive(filename string, want operation.RepairCandidate) error {
-	manifest, _, _, err := readCandidateArchive(filename)
+	data, err := workerprocess.ReadFile(filename, operation.MaxRepairCandidateZIPBytes)
+	if err != nil {
+		return fmt.Errorf("read candidate archive: %w", err)
+	}
+
+	bundle, err := operation.DecodeCandidateArchive(data)
 	if err != nil {
 		return err
 	}
 
-	manifestJSON, err := manifest.Encode()
+	manifestJSON, err := bundle.Manifest.Encode()
 	if err != nil {
 		return err
 	}
@@ -114,18 +103,4 @@ func verifyCandidateArchive(filename string, want operation.RepairCandidate) err
 	}
 
 	return nil
-}
-
-func readCandidateArchive(filename string) (operation.RepairCandidate, []byte, string, error) {
-	data, err := workerprocess.ReadFile(filename, operation.MaxRepairCandidateZIPBytes)
-	if err != nil {
-		return operation.RepairCandidate{}, nil, "", fmt.Errorf("read candidate archive: %w", err)
-	}
-
-	bundle, err := operation.DecodeCandidateArchive(data)
-	if err != nil {
-		return operation.RepairCandidate{}, nil, "", err
-	}
-
-	return bundle.Manifest, bundle.Members[operation.RepairCandidatePatchPath], operation.PayloadDigest(data), nil
 }

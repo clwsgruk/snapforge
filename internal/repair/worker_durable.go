@@ -3,7 +3,6 @@ package repair
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
@@ -61,25 +60,20 @@ func stageDurable(ctx context.Context, client *github.Client, options DurableSta
 		return operation.Envelope{}, nil
 	}
 
-	validation, data, err := readDurableCandidate(ctx, client, options.Run.Repository, revision.SHA, record)
+	candidate, err := readDurableCandidate(ctx, client, options.Run.Repository, revision.SHA, record)
 	if err != nil {
 		return operation.Envelope{}, err
 	}
 
-	audit, err := (databranch.Reader{Repository: options.Run.Repository}).EventAt(ctx, client, revision.SHA, validation.EventID)
+	audit, err := (databranch.Reader{Repository: options.Run.Repository}).EventAt(ctx, client, revision.SHA, candidate.validation.EventID)
 	if err != nil {
-		return operation.Envelope{}, err
-	}
-
-	archive := filepath.Join(options.WorkDir, "candidate.zip")
-	if err := workerprocess.WriteFile(archive, data); err != nil {
 		return operation.Envelope{}, err
 	}
 
 	stager := GitHubStager{Owner: "clwsgruk", WorkspaceRoot: options.WorkDir}
 
-	return stagePublishedRepair(ctx, stager, record, audit, validation, stageOptions{
-		attempt: options.Run.Attempt, archive: archive, root: options.WorkDir, canWrite: options.CanWrite, now: time.Now().UTC(),
+	return stagePublishedRepair(ctx, stager, record, audit, candidate, stageOptions{
+		attempt: options.Run.Attempt, root: options.WorkDir, canWrite: options.CanWrite, now: time.Now().UTC(),
 		authorize: func(ctx context.Context, expiresAt time.Time) error {
 			return authorizeDurableStage(ctx, client, options, record.Operation.Owner, expiresAt)
 		},
@@ -119,39 +113,46 @@ func authorizeDurableStage(ctx context.Context, client *github.Client, options D
 	return nil
 }
 
-func readDurableCandidate(ctx context.Context, r databranch.ContentsReader, repository, revision string, record databranch.OperationRecord) (operation.Envelope, []byte, error) {
+// durableCandidate pairs a published validation with the bundle verified against it.
+type durableCandidate struct {
+	validation operation.Envelope
+	bundle     operation.CandidateBundle
+}
+
+func readDurableCandidate(ctx context.Context, r databranch.ContentsReader, repository, revision string, record databranch.OperationRecord) (durableCandidate, error) {
 	owner := record.Operation.Owner
 
 	id, eventID := record.Operation.ID, record.TerminalEventID
 	if record.Operation.Kind != operation.KindRepair || owner == nil || !operation.ValidIdentifier(id) || !operation.ValidIdentifier(eventID) {
-		return operation.Envelope{}, nil, errStagingPublication
+		return durableCandidate{}, errStagingPublication
 	}
 
 	raw, err := r.RawContents(ctx, repository, databranch.EvidencePath(id, eventID, "envelope.json"), revision)
 	if err != nil {
-		return operation.Envelope{}, nil, fmt.Errorf("read published validation: %w", err)
+		return durableCandidate{}, fmt.Errorf("read published validation: %w", err)
 	}
 
 	envelope, err := operation.Decode(raw)
 	if err != nil || envelope.EventID != eventID || envelope.OperationID != id || envelope.Subject != record.Operation.Subject ||
 		!envelope.EligibleForStaging() || !owner.Owns(*envelope.Run) {
-		return operation.Envelope{}, nil, errStagingPublication
+		return durableCandidate{}, errStagingPublication
 	}
 
 	if err := verifyValidationReceipt(ctx, r, repository, revision, envelope); err != nil {
-		return operation.Envelope{}, nil, err
+		return durableCandidate{}, err
 	}
 
 	archive, err := r.RawContents(ctx, repository, databranch.EvidencePath(id, eventID, "candidate.zip"), revision)
 	if err != nil {
-		return operation.Envelope{}, nil, fmt.Errorf("read published candidate: %w", err)
+		return durableCandidate{}, fmt.Errorf("read published candidate: %w", err)
 	}
 
-	if _, err := operation.DecodeCandidateBundle(archive, envelope); err != nil {
-		return operation.Envelope{}, nil, fmt.Errorf("verify durable candidate: %w", err)
+	bundle, err := operation.DecodeCandidateBundle(archive, envelope)
+	if err != nil {
+		return durableCandidate{}, fmt.Errorf("verify durable candidate: %w", err)
 	}
 
-	return envelope, archive, nil
+	return durableCandidate{validation: envelope, bundle: bundle}, nil
 }
 
 func verifyValidationReceipt(ctx context.Context, r databranch.ContentsReader, repository, revision string, envelope operation.Envelope) error {
@@ -170,15 +171,12 @@ func verifyValidationReceipt(ctx context.Context, r databranch.ContentsReader, r
 }
 
 func durableRevisionPatch(ctx context.Context, r databranch.ContentsReader, binding AdmissionBinding, request *Request, revision, filename string, record databranch.OperationRecord, ref operation.EvidenceRef) error {
-	envelope, data, err := readDurableCandidate(ctx, r, request.Run.Repository, revision, record)
-	if err != nil || !binding.MatchesRevisionEnvelope(envelope, request.Run.Repository, record.TerminalEventID, ref) {
+	candidate, err := readDurableCandidate(ctx, r, request.Run.Repository, revision, record)
+	if err != nil || !binding.MatchesRevisionEnvelope(candidate.validation, request.Run.Repository, record.TerminalEventID, ref) {
 		return fmt.Errorf("verify durable revision candidate: %w", errStagingPublication)
 	}
 
-	bundle, err := operation.DecodeCandidateBundle(data, envelope)
-	if err != nil {
-		return err
-	}
+	bundle := candidate.bundle
 
 	return writeRevisionPatch(request, filename, bundle.Manifest, bundle.Members[operation.RepairCandidatePatchPath])
 }

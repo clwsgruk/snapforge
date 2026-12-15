@@ -53,13 +53,9 @@ func WriteResult(request Request, files ResultFiles, now time.Time) error {
 }
 
 func publishableCandidate(files ResultFiles, envelope operation.Envelope) error {
-	data, err := workerprocess.ReadFile(files.Candidate, operation.MaxRepairCandidateZIPBytes)
+	data, err := validatedCandidate(files.Candidate, envelope)
 	if err != nil {
 		return err
-	}
-
-	if _, err := operation.DecodeCandidateBundle(data, envelope); err != nil {
-		return fmt.Errorf("verify public repair candidate: %w", err)
 	}
 
 	return workerprocess.WriteFile(filepath.Join(files.Directory, "candidate.zip"), data)

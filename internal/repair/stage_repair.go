@@ -11,8 +11,7 @@ import (
 )
 
 var (
-	errStageBeforeValidation = errors.New("repair staging requires a validated candidate")
-	errNoRepairStager        = errors.New("trusted repair stager is unavailable")
+	errNoRepairStager = errors.New("trusted repair stager is unavailable")
 	// ErrStagingObsolete indicates that authorization changed before a target write.
 	ErrStagingObsolete = errors.New("repair finding or candidate is no longer eligible for staging")
 )
@@ -22,19 +21,8 @@ type Stager interface {
 	Stage(context.Context, StageInput) (StageResult, error)
 }
 
-// StageRepair verifies a validated envelope's complete candidate archive
-// before consulting the write gate. The caller must verify the envelope
-// against the durable validation event first.
-func StageRepair(ctx context.Context, stager Stager, validated operation.Envelope, archive, workRoot string, canWrite bool, beforeWrite func(context.Context) error) (*operation.StagedProposal, operation.Outcome, string, error) {
-	if !validated.EligibleForStaging() {
-		return nil, "", "", errStageBeforeValidation
-	}
-
-	candidate, patch, err := VerifyRepairCandidateBundle(archive, validated)
-	if err != nil {
-		return nil, operation.OutcomeWorkerError, "Staging candidate evidence did not match the published validation", nil
-	}
-
+// stageRepair stages the verified bundle only after publication and scope checks.
+func stageRepair(ctx context.Context, stager Stager, bundle operation.CandidateBundle, workRoot string, canWrite bool, beforeWrite func(context.Context) error) (*operation.StagedProposal, operation.Outcome, string, error) {
 	if !canWrite {
 		return nil, operation.OutcomeSkippedNoWriteCredential, "Target write credential is absent", nil
 	}
@@ -54,9 +42,11 @@ func StageRepair(ctx context.Context, stager Stager, validated operation.Envelop
 	defer func() { _ = os.RemoveAll(temporary) }() // The exact patch remains in its immutable artifact.
 
 	patchPath := filepath.Join(temporary, "candidate.patch")
-	if err := os.WriteFile(patchPath, patch, 0o600); err != nil {
+	if err := os.WriteFile(patchPath, bundle.Members[operation.RepairCandidatePatchPath], 0o600); err != nil {
 		return nil, "", "", fmt.Errorf("write verified staging patch: %w", err)
 	}
+
+	candidate := bundle.Manifest
 
 	staged, err := stager.Stage(ctx, StageInput{
 		Repository: candidate.Repository, PatchPath: patchPath, FindingID: candidate.FindingID,
