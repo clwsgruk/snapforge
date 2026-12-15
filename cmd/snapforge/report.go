@@ -15,6 +15,7 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/ledger"
 	"github.com/clwsgruk/snapforge/internal/operation"
+	"github.com/clwsgruk/snapforge/internal/workerprocess"
 	"github.com/spf13/cobra"
 )
 
@@ -104,7 +105,7 @@ func outputMonitorReport(output io.Writer, report ledger.MonitorReport, options 
 		return err
 	}
 
-	if err := writeMonitorSummary(summary.String()); err != nil {
+	if err := workerprocess.AppendGitHubReport(summary.String()); err != nil {
 		return err
 	}
 
@@ -117,31 +118,6 @@ func outputMonitorReport(output io.Writer, report ledger.MonitorReport, options 
 	}
 
 	return nil
-}
-
-// Report rows already escape published text. Keep the intentional table
-// formatting and bound the per-step attachment to the Actions summary limit.
-func writeMonitorSummary(summary string) error {
-	const limit = (1 << 20) - 96
-
-	path := os.Getenv("GITHUB_STEP_SUMMARY")
-	if path == "" {
-		return nil
-	}
-
-	if len(summary) > limit {
-		end := strings.LastIndexByte(summary[:limit], '\n')
-		summary = summary[:end+1] + "\nThe full report is available in this job's log.\n"
-	}
-
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err != nil {
-		return err
-	}
-
-	_, err = io.WriteString(file, summary)
-
-	return errors.Join(err, file.Close())
 }
 
 func writeMonitorReport(w *strings.Builder, report ledger.MonitorReport, dashboardURL string) {

@@ -224,18 +224,32 @@ func (r *monitorCLIReader) store(t *testing.T, path string, data any) {
 	r.files[path] = payload
 }
 
-func TestMonitorSummaryPreservesLongTables(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "summary.md")
+func TestMonitorReportTruncatesOnlyTheAttachment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "summary")
 	t.Setenv("GITHUB_STEP_SUMMARY", path)
 
-	body := strings.Repeat("| snapcrafters/example | Complete | 2026-12-02T07:12:00Z |\n", 100)
-	if err := writeMonitorSummary(body); err != nil {
+	run := operation.Run{Repository: "owner/controller", Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+
+	scan := &operation.ScanResult{ExpectedRepositories: make([]string, 24000)}
+	for i := range scan.ExpectedRepositories {
+		scan.ExpectedRepositories[i] = "snapcrafters/example-with-a-long-name"
+	}
+
+	scan.ExpectedRepositories[len(scan.ExpectedRepositories)-1] = "snapcrafters/last"
+	report := ledger.MonitorReport{Run: run, Scan: &operation.Envelope{Run: &run, ScanResult: scan}}
+
+	var stdout strings.Builder
+	if err := outputMonitorReport(&stdout, report, reportOptions{}, 0); err != nil {
 		t.Fatal(err)
 	}
 
 	data, err := os.ReadFile(path)
-	if err != nil || string(data) != body {
-		t.Fatalf("summary preserved %d of %d bytes, err = %v", len(data), len(body), err)
+
+	const notice = "\nThe full report is available in this job's log.\n"
+
+	prefix, found := strings.CutSuffix(string(data), notice)
+	if err != nil || !found || !strings.HasSuffix(prefix, "|\n") || !strings.HasPrefix(stdout.String(), prefix) || !strings.Contains(stdout.String(), "snapcrafters/last") || strings.Contains(stdout.String(), notice) || len(data) > 1<<20 {
+		t.Fatalf("attachment %d bytes, stdout %d bytes, error %v", len(data), stdout.Len(), err)
 	}
 }
 

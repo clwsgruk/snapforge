@@ -118,3 +118,32 @@ func TestGitHubReportingIsOptionalAndRedactsSummary(t *testing.T) {
 		t.Fatalf("summary = %q, %v", data, err)
 	}
 }
+
+func TestReportAttachmentBudget(t *testing.T) {
+	const (
+		limit  = (1 << 20) - 96
+		notice = "\nThe full report is available in this job's log.\n"
+	)
+
+	for _, size := range []int{limit - 1, limit, limit + 1} {
+		path := filepath.Join(t.TempDir(), "summary")
+		t.Setenv("GITHUB_STEP_SUMMARY", path)
+
+		const row = "| example |\n"
+
+		body := row + strings.Repeat("a", size-len(row)-1) + "\n"
+
+		want := body
+		if size > limit {
+			want = row + notice
+		}
+
+		if err := AppendGitHubReport(body); err != nil {
+			t.Fatal(err)
+		}
+
+		if data, err := os.ReadFile(path); err != nil || string(data) != want {
+			t.Fatalf("summary for %d bytes was %d bytes, %v", size, len(data), err)
+		}
+	}
+}

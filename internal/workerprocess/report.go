@@ -81,6 +81,24 @@ func AppendGitHubSummary(markdown string) error {
 	return nil
 }
 
+// AppendGitHubReport attaches pre-escaped, redacted Markdown to the step summary.
+// Leave room for the notice and preserve complete rows when the report exceeds the budget.
+func AppendGitHubReport(summary string) error {
+	const limit = (1 << 20) - 96
+
+	path := os.Getenv("GITHUB_STEP_SUMMARY")
+	if path == "" || summary == "" {
+		return nil
+	}
+
+	if len(summary) > limit {
+		end := strings.LastIndexByte(summary[:limit], '\n')
+		summary = summary[:end+1] + "\nThe full report is available in this job's log.\n"
+	}
+
+	return appendGitHubFile(path, summary)
+}
+
 func appendGitHubFile(path, text string) error {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
