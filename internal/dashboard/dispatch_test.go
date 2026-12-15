@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
+	"maps"
 	"sync"
 	"testing"
 	"time"
@@ -21,7 +21,7 @@ type dispatchCall struct {
 type recordingDispatcher struct {
 	mu     sync.Mutex
 	calls  []dispatchCall
-	reruns []string
+	reruns []int64
 	err    error
 }
 
@@ -34,24 +34,16 @@ func (d *recordingDispatcher) DispatchWorkflow(_ context.Context, repository, wo
 	return d.err
 }
 
-func (d *recordingDispatcher) Do(_ context.Context, method, path string, _ any) error {
+func (d *recordingDispatcher) RerunFailedJobs(_ context.Context, _ string, runID int64) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if method != http.MethodPost {
-		return io.ErrUnexpectedEOF
-	}
-
-	d.reruns = append(d.reruns, path)
+	d.reruns = append(d.reruns, runID)
 
 	return d.err
 }
 
-type staticDispatchProvider struct{ client *recordingDispatcher }
-
-func (p staticDispatchProvider) DispatchClient(context.Context) (DispatchClient, error) {
-	return p.client, nil
-}
+func (d *recordingDispatcher) client(context.Context) (DispatchClient, error) { return d, nil }
 
 func actionView() View {
 	return View{
@@ -71,7 +63,7 @@ func actionView() View {
 
 func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 		Now: func() time.Time { return time.Date(2026, time.November, 30, 12, 5, 0, 0, time.UTC) },
 	})
@@ -98,15 +90,16 @@ func TestDispatcherDeduplicatesDuplicateApproval(t *testing.T) {
 	}
 
 	call := client.calls[0]
-	if call.workflow != "decision.yml" || call.ref != "main" || call.inputs["actor"] != operation.OperatorActor ||
-		call.inputs["expected_binding"] != request.BindingHash {
+	if call.workflow != "decision.yml" || call.ref != "main" || call.repository != "clwsgruk/snapforge" || !maps.Equal(call.inputs, map[string]string{
+		"request_id": request.RequestID, "action": "approve", "subject_id": request.SubjectID, "actor": operation.OperatorActor, "expected_binding": request.BindingHash, "guidance": "",
+	}) {
 		t.Errorf("dispatch = %+v", call)
 	}
 }
 
 func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 
@@ -118,14 +111,14 @@ func TestDispatcherRejectsChangedBindingWithoutDispatch(t *testing.T) {
 		t.Fatalf("Submit() error = %v, want ErrActionRefused", err)
 	}
 
-	if len(client.calls) != 0 {
+	if len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("stale binding caused %d dispatches", len(client.calls))
 	}
 }
 
 func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 
@@ -139,14 +132,14 @@ func TestDispatcherScansWithOperatorIdentity(t *testing.T) {
 	}
 
 	inputs := client.calls[0].inputs
-	if inputs["request_id"] != "req-scan" || inputs["actor"] != operation.OperatorActor || len(inputs) != 2 {
+	if !maps.Equal(inputs, map[string]string{"actor": operation.OperatorActor, "request_id": "req-scan"}) {
 		t.Errorf("scan inputs = %+v", inputs)
 	}
 }
 
 func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	request := DispatchRequest{
@@ -165,20 +158,20 @@ func TestDispatcherReplaysDurableRequestAfterRestart(t *testing.T) {
 	}}
 
 	submission, err := dispatcher.Submit(t.Context(), view, request)
-	if err != nil || submission.RequestID != request.RequestID || len(client.calls) != 0 {
+	if err != nil || submission.RequestID != request.RequestID || len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("durable request replay = %+v, dispatched %d, err = %v", submission, len(client.calls), err)
 	}
 
 	request.Action = operation.ActionReject
 
-	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrRequestConflict) || len(client.calls) != 0 {
+	if _, err := dispatcher.Submit(t.Context(), view, request); !errors.Is(err, ErrRequestConflict) || len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("conflicting durable replay = %v, dispatched %d", err, len(client.calls))
 	}
 }
 
 func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
@@ -206,7 +199,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	}
 
 	_, err := dispatcher.Submit(t.Context(), view, request)
-	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
+	if !errors.Is(err, ErrActionRefused) || len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("resume dispatch: %v, calls = %+v", err, client.calls)
 	}
 
@@ -214,7 +207,7 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	wrong.BindingHash = "changed"
 
 	_, err = dispatcher.Submit(t.Context(), view, wrong)
-	if !errors.Is(err, ErrRequestConflict) || len(client.calls) != 0 {
+	if !errors.Is(err, ErrRequestConflict) || len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("changed intent = %v, calls = %+v", err, client.calls)
 	}
 
@@ -224,51 +217,21 @@ func TestDispatcherResumesOnlyThePublishedEffectIntent(t *testing.T) {
 	}
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
-	if err != nil || len(client.calls) != 0 || len(client.reruns) != 1 || client.reruns[0] != "repos/clwsgruk/snapforge/actions/runs/18/rerun-failed-jobs" {
+	if err != nil || len(client.calls) != 0 || len(client.reruns) != 1 || client.reruns[0] != 18 {
 		t.Fatalf("decision replay = %v, dispatches = %v, reruns = %v", err, client.calls, client.reruns)
 	}
 
 	view.Operations[1].Status, view.Operations[1].Outcome = operation.StatusSucceeded, operation.OutcomeCompleted
 
 	_, err = dispatcher.Submit(t.Context(), view, request)
-	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
+	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 || len(client.reruns) != 1 {
 		t.Fatalf("completed effect = %v, calls = %+v", err, client.calls)
-	}
-}
-
-func TestDispatcherUsesWorkflowInputs(t *testing.T) {
-	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
-		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
-	})
-	view := actionView()
-
-	request := DispatchRequest{
-		RequestID: "req-direct", Action: operation.ActionApprove, SubjectID: "action-proposal",
-		BindingHash: view.PendingActions[0].BindingHash,
-	}
-	if _, err := dispatcher.Submit(t.Context(), view, request); err != nil {
-		t.Fatal(err)
-	}
-
-	if call := client.calls[0]; call.workflow != "decision.yml" || len(call.inputs) != 6 ||
-		call.inputs["request_id"] != request.RequestID || call.inputs["subject_id"] != request.SubjectID ||
-		call.inputs["actor"] != operation.OperatorActor || call.inputs["expected_binding"] != request.BindingHash {
-		t.Fatalf("compact decision dispatch = %+v", call)
-	}
-
-	if _, err := dispatcher.Submit(t.Context(), view, DispatchRequest{RequestID: "req-monitor", Action: operation.ActionScan}); err != nil {
-		t.Fatal(err)
-	}
-
-	if call := client.calls[1]; call.workflow != operation.MonitorWorkflow {
-		t.Fatalf("monitor dispatch = %+v", call)
 	}
 }
 
 func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 	client := &recordingDispatcher{err: io.ErrUnexpectedEOF}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
@@ -287,7 +250,7 @@ func TestDispatcherRetriesAmbiguousScanWithTheSameRequest(t *testing.T) {
 
 func TestDispatcherRefusesDeferredMonitorAction(t *testing.T) {
 	client := &recordingDispatcher{}
-	dispatcher := NewDispatcher(staticDispatchProvider{client: client}, DispatcherOptions{
+	dispatcher := NewDispatcher(client.client, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 	})
 	view := actionView()
@@ -295,7 +258,29 @@ func TestDispatcherRefusesDeferredMonitorAction(t *testing.T) {
 	action := view.PendingActions[0]
 
 	_, err := dispatcher.Submit(t.Context(), view, DispatchRequest{RequestID: "req-early", Action: operation.ActionApprove, SubjectID: action.ID, BindingHash: action.BindingHash})
-	if !errors.Is(err, ErrActionRefused) || len(client.calls) != 0 {
+	if !errors.Is(err, ErrActionRefused) || len(client.calls)+len(client.reruns) != 0 {
 		t.Fatalf("deferred action dispatched: %v, calls %v", err, client.calls)
+	}
+}
+
+func TestDispatcherRejectsUnavailableScans(t *testing.T) {
+	for name, disable := range map[string]func(*View){
+		"disabled":   func(v *View) { v.AllowedControls[0].Enabled = false },
+		"absent":     func(v *View) { v.AllowedControls = nil },
+		"stale":      func(v *View) { v.Stale = true },
+		"historical": func(v *View) { v.MutationsEnabled = false },
+		"untrusted":  func(v *View) { v.Trusted = false },
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := &recordingDispatcher{}
+			d := NewDispatcher(client.client, DispatcherOptions{Actor: operation.OperatorActor})
+			view := actionView()
+			disable(&view)
+
+			_, err := d.Submit(t.Context(), view, DispatchRequest{RequestID: "req-disabled", Action: operation.ActionScan})
+			if !errors.Is(err, ErrActionRefused) || len(client.calls)+len(client.reruns) != 0 {
+				t.Fatalf("scan refusal = %v, dispatches %v, reruns %v", err, client.calls, client.reruns)
+			}
+		})
 	}
 }

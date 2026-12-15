@@ -2,11 +2,9 @@ package dashboard
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -25,20 +23,11 @@ var (
 // DispatchClient is the operator App's workflow-dispatch capability.
 type DispatchClient interface {
 	DispatchWorkflow(context.Context, string, string, string, map[string]string) error
+	RerunFailedJobs(context.Context, string, int64) error
 }
 
 // DispatchClientProvider returns a client with a fresh installation token.
-type DispatchClientProvider interface {
-	DispatchClient(context.Context) (DispatchClient, error)
-}
-
-// DispatchClientProviderFunc adapts a function to DispatchClientProvider.
-type DispatchClientProviderFunc func(context.Context) (DispatchClient, error)
-
-// DispatchClient calls f.
-func (f DispatchClientProviderFunc) DispatchClient(ctx context.Context) (DispatchClient, error) {
-	return f(ctx)
-}
+type DispatchClientProvider func(context.Context) (DispatchClient, error)
 
 // DispatchRequest is one same-origin operator submission. RequestID remains
 // stable across browser retries and is the durable deduplication identity.
@@ -101,17 +90,6 @@ func NewDispatcher(clients DispatchClientProvider, options DispatcherOptions) *D
 	}
 }
 
-// NewRequestID returns a cryptographically random identifier safe for the
-// operation identity.
-func NewRequestID() (string, error) {
-	var value [16]byte
-	if _, err := rand.Read(value[:]); err != nil {
-		return "", fmt.Errorf("generate request ID: %w", err)
-	}
-
-	return "req-" + hex.EncodeToString(value[:]), nil
-}
-
 // Submit validates request against the current trusted view and dispatches its
 // fixed workflow. An identical completed replay returns the original submission
 // without another API call; reuse with different inputs fails closed.
@@ -141,32 +119,31 @@ func (d *Dispatcher) Submit(ctx context.Context, view View, request DispatchRequ
 		}
 	}
 
-	workflow, inputs, subjectID, err := d.inputs(view, request)
+	plan, err := d.plan(view, request)
 	if err != nil {
 		return Submission{}, err
 	}
 
-	client, err := d.clients.DispatchClient(ctx)
+	client, err := d.clients(ctx)
 	if err != nil {
 		return Submission{}, fmt.Errorf("create operator dispatch client: %w", err)
 	}
 
 	if request.Reconcile {
-		if err := d.rerunDecision(ctx, client, view, request); err != nil {
-			return Submission{}, err
-		}
+		err = client.RerunFailedJobs(ctx, d.repository, plan.runID)
 	} else {
-		if err := client.DispatchWorkflow(ctx, d.repository, workflow, d.ref, inputs); err != nil {
-			if !request.Reconcile {
-				d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint}
-			}
-
-			return Submission{}, err
+		err = client.DispatchWorkflow(ctx, d.repository, plan.workflow, d.ref, plan.inputs)
+		if err != nil {
+			d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint}
 		}
 	}
 
+	if err != nil {
+		return Submission{}, err
+	}
+
 	submission := Submission{
-		RequestID: request.RequestID, Action: request.Action, SubjectID: subjectID, State: "submitted", SubmittedAt: d.now().UTC(),
+		RequestID: request.RequestID, Action: request.Action, SubjectID: request.SubjectID, State: "submitted", SubmittedAt: d.now().UTC(),
 	}
 	if !request.Reconcile {
 		d.handled[request.RequestID] = dispatchResult{fingerprint: fingerprint, submission: submission}
@@ -206,123 +183,84 @@ func durableSubmission(view View, request DispatchRequest) (Submission, bool, er
 	return Submission{}, false, nil
 }
 
-func (d *Dispatcher) inputs(view View, request DispatchRequest) (string, map[string]string, string, error) {
+type dispatchPlan struct {
+	workflow string
+	inputs   map[string]string
+	runID    int64
+}
+
+func (d *Dispatcher) plan(view View, request DispatchRequest) (dispatchPlan, error) {
 	if !view.Trusted || view.Stale || !view.MutationsEnabled {
-		return "", nil, "", fmt.Errorf("%w: snapshot is stale, untrusted, or read-only", ErrActionRefused)
+		return dispatchPlan{}, fmt.Errorf("%w: snapshot is stale, untrusted, or read-only", ErrActionRefused)
 	}
 
 	if !operation.ValidAction(request.Action) || !operation.ValidIdentifier(request.RequestID) || !operation.IsDiagnostic(request.RequestID) || !operation.ValidOperator(d.actor) {
-		return "", nil, "", fmt.Errorf("%w: invalid action, request ID, or operator", ErrActionRefused)
+		return dispatchPlan{}, fmt.Errorf("%w: invalid action, request ID, or operator", ErrActionRefused)
 	}
 
 	if !operation.IsDiagnostic(request.Guidance) || request.Action != operation.ActionRevise && request.Guidance != "" {
-		return "", nil, "", fmt.Errorf("%w: guidance must be redacted, bounded text used only for revision", ErrActionRefused)
+		return dispatchPlan{}, fmt.Errorf("%w: guidance must be redacted, bounded text used only for revision", ErrActionRefused)
+	}
+
+	if !request.Reconcile && !slices.ContainsFunc(view.AllowedControls, func(control databranch.Control) bool {
+		return control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID && control.BindingHash == request.BindingHash
+	}) {
+		return dispatchPlan{}, fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
 	}
 
 	if request.Action == operation.ActionScan {
 		if request.Reconcile || request.SubjectID != "" || request.BindingHash != "" || request.Guidance != "" {
-			return "", nil, "", fmt.Errorf("%w: scan accepts only a request ID", ErrActionRefused)
+			return dispatchPlan{}, fmt.Errorf("%w: scan accepts only a request ID", ErrActionRefused)
 		}
 
-		return operation.MonitorWorkflow, map[string]string{"request_id": request.RequestID, "actor": d.actor}, "", nil
+		return dispatchPlan{workflow: operation.MonitorWorkflow, inputs: map[string]string{"request_id": request.RequestID, "actor": d.actor}}, nil
 	}
 
-	target, err := dispatchTargetForRequest(view, request)
-	if err != nil {
-		return "", nil, "", err
-	}
-
-	intent := operation.NewIntent(request.Action, target, request.BindingHash, request.Guidance)
+	intent := operation.NewIntent(request.Action, request.SubjectID, request.BindingHash, request.Guidance)
 	if err := intent.Validate(operation.KindDecision); err != nil {
-		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+		return dispatchPlan{}, fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
-	if _, err := operation.IDForRequest(operation.KindDecision, request.RequestID); err != nil {
-		return "", nil, "", fmt.Errorf("%w: %w", ErrActionRefused, err)
+	decisionID, err := operation.IDForRequest(operation.KindDecision, request.RequestID)
+	if err != nil {
+		return dispatchPlan{}, fmt.Errorf("%w: %w", ErrActionRefused, err)
 	}
 
 	if request.Action == operation.ActionRevise && strings.TrimSpace(request.Guidance) == "" {
-		return "", nil, "", fmt.Errorf("%w: revision guidance is required", ErrActionRefused)
+		return dispatchPlan{}, fmt.Errorf("%w: revision guidance is required", ErrActionRefused)
 	}
 
-	return "decision.yml", map[string]string{
-		"request_id": request.RequestID, "action": string(request.Action), "subject_id": target,
-		"expected_binding": request.BindingHash, "actor": d.actor, "guidance": request.Guidance,
-	}, target, nil
-}
-
-func dispatchTargetForRequest(view View, request DispatchRequest) (string, error) {
 	if request.Reconcile {
-		return resumeTarget(view, request)
+		runID, err := d.resumeRun(view, request.RequestID, decisionID, intent)
+
+		return dispatchPlan{runID: runID}, err
 	}
 
-	return boundTarget(view, request)
+	if !currentTarget(view, request) {
+		return dispatchPlan{}, fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
+	}
+
+	return dispatchPlan{workflow: "decision.yml", inputs: map[string]string{
+		"request_id": request.RequestID, "action": string(request.Action), "subject_id": request.SubjectID,
+		"expected_binding": request.BindingHash, "actor": d.actor, "guidance": request.Guidance,
+	}}, nil
 }
 
-func boundTarget(view View, request DispatchRequest) (string, error) {
-	if !operation.DecisionAction(request.Action) || !operation.ValidIdentifier(request.SubjectID) ||
-		request.BindingHash != "" && !operation.ValidIdentifier(request.BindingHash) {
-		return "", fmt.Errorf("%w: decision requires a valid action, subject, and binding", ErrActionRefused)
-	}
-
-	allowed := false
-
-	for _, control := range view.AllowedControls {
-		if control.Enabled && control.Action == string(request.Action) && control.SubjectID == request.SubjectID &&
-			control.BindingHash == request.BindingHash {
-			allowed = true
-
-			break
-		}
-	}
-
-	if !allowed {
-		return "", fmt.Errorf("%w: action is not an allowed control at this snapshot", ErrActionRefused)
-	}
-
+func currentTarget(view View, request DispatchRequest) bool {
 	for _, action := range view.PendingActions {
 		if action.ID == request.SubjectID && action.BindingHash == request.BindingHash &&
 			(action.State == databranch.ActionPending || action.State == databranch.ActionSubmitted && action.RequestID == request.RequestID) {
-			return action.ID, nil
+			return true
 		}
 	}
 
 	if request.Action.RepairReview() && request.BindingHash == "" {
 		for _, op := range view.Operations {
 			if op.ID == request.SubjectID && op.Kind == operation.KindRepair && op.Status.Terminal() && op.OperatorRetryAllowed {
-				return op.ID, nil
+				return true
 			}
 		}
 	}
 
-	return "", fmt.Errorf("%w: pending action or binding is stale", ErrActionRefused)
-}
-
-// rerunDecision re-enters only failed jobs of the durable owner so successful
-// producers retain their original handoff to an interrupted publisher.
-func (d *Dispatcher) rerunDecision(ctx context.Context, client DispatchClient, view View, request DispatchRequest) error {
-	var id string
-	if request.Action == operation.ActionRetry || request.Action == operation.ActionRevise {
-		id, _ = operation.RepairIDForRequest(request.Action, request.RequestID)
-	} else {
-		id, _ = operation.IDForRequest(operation.KindApply, request.RequestID)
-	}
-
-	api, ok := client.(interface {
-		Do(context.Context, string, string, any) error
-	})
-	if !ok {
-		return fmt.Errorf("%w: operator client cannot rerun a controller job", ErrActionRefused)
-	}
-
-	for _, child := range view.Operations {
-		if child.ID == id && child.Owner != nil && child.Owner.Validate() == nil &&
-			child.Owner.Run.Repository == d.repository && child.Owner.Run.Workflow == "decision.yml" {
-			path := fmt.Sprintf("repos/%s/actions/runs/%d/rerun-failed-jobs", d.repository, child.Owner.Run.ID)
-
-			return api.Do(ctx, http.MethodPost, path, nil)
-		}
-	}
-
-	return fmt.Errorf("%w: unresolved operation has no verified decision run", ErrActionRefused)
+	return false
 }

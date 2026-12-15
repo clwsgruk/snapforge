@@ -40,14 +40,16 @@ func TestRevisionDispatchBindsOnlyThePublishedSubject(t *testing.T) {
 	view := revisionView()
 	req := DispatchRequest{RequestID: "req-revise", Action: operation.ActionRevise, SubjectID: view.PendingActions[0].ID, BindingHash: view.PendingActions[0].BindingHash}
 
-	d := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{Actor: operation.OperatorActor})
-	if _, _, _, err := d.inputs(view, req); !errors.Is(err, ErrActionRefused) {
+	d := NewDispatcher(nil, DispatcherOptions{Actor: operation.OperatorActor})
+	if _, err := d.plan(view, req); !errors.Is(err, ErrActionRefused) {
 		t.Fatalf("empty guidance error = %v", err)
 	}
 
 	req.Guidance = "Retain the previous layout"
 
-	_, inputs, _, err := d.inputs(view, req)
+	plan, err := d.plan(view, req)
+
+	inputs := plan.inputs
 	if err != nil || len(inputs) != 6 || inputs["guidance"] != req.Guidance || inputs["expected_binding"] != req.BindingHash {
 		t.Fatalf("revision inputs = %+v, %v", inputs, err)
 	}
@@ -60,18 +62,19 @@ func TestRetryInputsStartFreshLinkedRepair(t *testing.T) {
 	view.Operations[0].Status = operation.StatusFailed
 	view.Operations[0].Outcome = operation.OutcomeValidationExhausted
 	view.Operations[0].OperatorRetryAllowed = true
-	dispatcher := NewDispatcher(staticDispatchProvider{client: &recordingDispatcher{}}, DispatcherOptions{
+	dispatcher := NewDispatcher(nil, DispatcherOptions{
 		Repository: "clwsgruk/snapforge", Ref: "main", Actor: operation.OperatorActor,
 		Now: func() time.Time { return time.Unix(0, 0) },
 	})
 
-	_, inputs, _, err := dispatcher.inputs(view, DispatchRequest{
+	plan, err := dispatcher.plan(view, DispatchRequest{
 		RequestID: "req-retry", Action: operation.ActionRetry, SubjectID: "op-repair-example",
 	})
 	if err != nil {
 		t.Fatalf("inputs(): %v", err)
 	}
 
+	inputs := plan.inputs
 	if len(inputs) != 6 || inputs["action"] != "retry" || inputs["subject_id"] != "op-repair-example" {
 		t.Fatalf("retry inputs = %+v", inputs)
 	}
