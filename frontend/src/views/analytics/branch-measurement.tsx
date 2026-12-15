@@ -1,3 +1,5 @@
+import { Tile } from "@canonical/react-ds-global";
+
 import { UtcTime } from "@monitor/components/utc-time";
 import type { BranchMeasurement } from "@monitor/lib/dashboard-types";
 
@@ -49,14 +51,18 @@ const Capacity = ({
 };
 
 export const BranchMeasurementPanel = ({ measurement }: { measurement?: BranchMeasurement }): React.JSX.Element => (
-  <section className="analytics-panel" aria-labelledby="branch-measurement-heading">
-    <h2 id="branch-measurement-heading">Data-branch growth</h2>
-    {measurement ? (
-      <Growth measurement={measurement} />
-    ) : (
-      <p className="analytics-empty">No weekly measurement has been published yet.</p>
-    )}
-  </section>
+  <Tile role="region" aria-labelledby="branch-measurement-heading">
+    <Tile.Header>
+      <h2 id="branch-measurement-heading">Data-branch growth</h2>
+    </Tile.Header>
+    <Tile.Content>
+      {measurement ? (
+        <Growth measurement={measurement} />
+      ) : (
+        <p className="analytics-empty">No weekly measurement has been published yet.</p>
+      )}
+    </Tile.Content>
+  </Tile>
 );
 
 const Growth = ({ measurement }: { measurement: BranchMeasurement }): React.JSX.Element => {

@@ -12,6 +12,8 @@ test("filter classifier activity and follow the target and classifier failures",
 
   const chart = page.getByRole("button", { name: "Filter failures by snapcraft-missing-stage-package, 2 assessments" });
 
+  await expect(chart).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(844);
   await chart.focus();
   await page.keyboard.press("Enter");
   await expect(chart).toHaveAttribute("aria-pressed", "true");
@@ -42,4 +44,7 @@ test("filter classifier activity and follow the target and classifier failures",
   );
   await jobs.getByRole("link", { name: /Operation details/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/workflows?view=failed");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

@@ -1,5 +1,7 @@
 import { positiveInteger } from "@monitor/lib/github-run";
 
+// Recorded sources may include .github or _project. Generating a new attempt URL
+// follows the narrower repository contract in internal/observation/run_url.go.
 const sourcePath =
   /^https:\/\/github\.com\/([A-Za-z0-9][A-Za-z0-9_.-]*)\/([A-Za-z0-9_.-]+)\/actions\/runs\/([1-9][0-9]*)(?:\/attempts\/([1-9][0-9]*))?$/;
 

@@ -1,3 +1,4 @@
+import { Button } from "@canonical/react-ds-global";
 import { useState } from "react";
 
 import { GitHubLink } from "@monitor/components/github-link";
@@ -17,7 +18,7 @@ const FailureSource = ({
   finding?: Finding;
 }): React.JSX.Element => {
   const source = recordedRun(record.repository, record.source_url ?? finding?.source_url);
-  const latestOnly = !record.source_url && finding?.last_seen_at !== record.created_at;
+  const latestOnly = !record.source_url && finding && Date.parse(finding.last_seen_at) > Date.parse(record.created_at);
 
   return (
     <>
@@ -67,9 +68,9 @@ export const ClassifiedFailures = ({
       <div className="analytics-results-heading">
         <h2 id="classified-failures-heading">Classified failures</h2>
         {selected && (
-          <button className="inline-link" type="button" onClick={clear}>
+          <Button variant="link" onClick={clear}>
             Show all classifiers
-          </button>
+          </Button>
         )}
       </div>
       {selected && (
@@ -81,7 +82,7 @@ export const ClassifiedFailures = ({
         <table
           id="assessment-results"
           tabIndex={-1}
-          className="monitor-table monitor-table--stacked analytics-table"
+          className="monitor-table analytics-table"
           aria-label="Classified failures"
         >
           <thead>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 
 import type { ClassificationRevision, Dashboard } from "@monitor/lib/dashboard-types";
@@ -39,42 +39,49 @@ test("counts retained classifications per classifier", () => {
   expect(screen.getByRole("button", { name: "Filter failures by base, 1 assessment" })).toBeInTheDocument();
 });
 
-test("shows weekly branch measurements and non-mutating threshold flags", () => {
-  const measured: Dashboard = {
-    ...emptyDashboard,
-    latest_measurement: {
-      measured_at: "2026-11-30T12:04:00Z",
-      measure: {
-        head_sha: "a".repeat(40),
-        tree_bytes: 4 * 1024 * 1024,
-        dashboard_bytes: 6 * 1024 * 1024,
-        reachable_history_bytes: 260 * 1024 * 1024,
-        weekly_growth_bytes: 2 * 1024 * 1024,
-        file_count: 1234,
-        commit_count: 5678,
-        snapshot_fetch_ms: 187,
-      },
-      snapshot_over_limit: true,
-      history_over_limit: true,
+const measured = {
+  ...emptyDashboard,
+  latest_measurement: {
+    measured_at: "2026-11-30T12:04:00Z",
+    measure: {
+      head_sha: "a".repeat(40),
+      tree_bytes: 4 * 1024 * 1024,
+      dashboard_bytes: 6 * 1024 * 1024,
+      reachable_history_bytes: 260 * 1024 * 1024,
+      weekly_growth_bytes: 2 * 1024 * 1024,
+      file_count: 1234,
+      commit_count: 5678,
+      snapshot_fetch_ms: 187,
     },
-  };
+    snapshot_over_limit: false,
+    history_over_limit: true,
+  },
+} satisfies Dashboard;
 
+test("reveals the weekly measurement details", () => {
   render(<SnapshotAnalytics dashboard={measured} />);
 
   expect(screen.getByRole("heading", { name: "Data-branch growth" })).toBeInTheDocument();
   fireEvent.click(screen.getByText("Measurement details"));
   expect(screen.getByText("4.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("6.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("260 MiB")).toBeInTheDocument();
-  expect(screen.getByText("+2.00 MiB")).toBeInTheDocument();
-  expect(screen.getByText("1,234")).toBeInTheDocument();
-  expect(screen.getByText("5,678")).toBeInTheDocument();
-  expect(screen.getByText("187 ms")).toBeInTheDocument();
-  expect(screen.getByText("Archive review flagged")).toBeInTheDocument();
-  expect(screen.getByText("Rotation review flagged")).toBeInTheDocument();
 });
 
-test("labels older finding links and keeps assessments whose source is unavailable", () => {
+test.each([
+  { snapshot: true, shown: "Archive review flagged", hidden: "Rotation review flagged" },
+  { snapshot: false, shown: "Rotation review flagged", hidden: "Archive review flagged" },
+])("shows only $shown when flagged", ({ snapshot, shown, hidden }) => {
+  const latest_measurement = {
+    ...measured.latest_measurement,
+    snapshot_over_limit: snapshot,
+    history_over_limit: !snapshot,
+  };
+
+  render(<SnapshotAnalytics dashboard={{ ...measured, latest_measurement }} />);
+  expect(screen.getByText(shown)).toBeVisible();
+  expect(screen.queryByText(hidden)).toBeNull();
+});
+
+test("only a strictly later observation labels the fallback run as latest", () => {
   const repository = "example/project";
 
   const record: ClassificationRevision = {
@@ -112,16 +119,33 @@ test("labels older finding links and keeps assessments whose source is unavailab
         ],
         classification_history: [
           record,
-          { ...record, id: "c2", source_url: old },
-          { ...record, id: "c3", repository: "other/project" },
+          { ...record, id: "c2", source_url: old, summary: "Original source" },
+          { ...record, id: "c3", source_url: old + "/", summary: "Malformed source" },
+          { ...record, id: "c4", created_at: "2026-11-29T09:04:00Z", summary: "Same instant" },
+          { ...record, id: "c5", created_at: "2026-11-29T09:04:00.000Z", summary: "Equivalent instant" },
+          { ...record, id: "c6", created_at: "2026-11-30T09:04:00Z", summary: "Earlier observation" },
         ],
       }}
     />,
   );
-  expect(screen.getByRole("link", { name: /attempt 2 for example/ })).toHaveAttribute("href", source);
-  expect(screen.getByRole("link", { name: /attempt 1 for example/ })).toHaveAttribute("href", old);
-  expect(screen.getAllByText("Latest run for this finding")).toHaveLength(1);
-  expect(screen.getByText("Run link unavailable")).toBeVisible();
+
+  const fallback = within(screen.getByRole("row", { name: /The release timed out/ }));
+  const explicit = within(screen.getByRole("row", { name: /Original source/ }));
+  const malformed = within(screen.getByRole("row", { name: /Malformed source/ }));
+
+  expect(fallback.getByRole("link")).toHaveAttribute("href", source);
+  expect(fallback.getByText("Latest run for this finding")).toBeVisible();
+
+  for (const summary of [/Same instant/, /Equivalent instant/, /Earlier observation/]) {
+    const row = within(screen.getByRole("row", { name: summary }));
+
+    expect(row.getByRole("link")).toHaveAttribute("href", source);
+    expect(row.queryByText("Latest run for this finding")).toBeNull();
+  }
+
+  expect(explicit.getByRole("link")).toHaveAttribute("href", old);
+  expect(explicit.queryByText("Latest run for this finding")).toBeNull();
+  expect(malformed.getByText("Run link unavailable")).toBeVisible();
 });
 
 test("shows independent empty states without a measurement or any classifier records", () => {

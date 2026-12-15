@@ -11,16 +11,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--dimension-250);
 }
-.analytics-panel {
-  min-inline-size: 0;
-  display: flex;
-  flex-direction: column;
-  padding: var(--dimension-250);
-  border: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
-}
 .analytics-dashboard h2,
 .analytics-dashboard h3,
-.analytics-panel p,
+.analytics-overview p,
 .analytics-jobs p {
   margin: 0;
 }
@@ -34,7 +27,7 @@
   gap: var(--dimension-100);
   align-items: baseline;
   flex-wrap: wrap;
-  padding-block: var(--dimension-150) var(--dimension-250);
+  padding-block-end: var(--dimension-150);
 }
 .analytics-metric strong {
   font-size: 2.25rem;
@@ -124,7 +117,7 @@
 }
 .analytics-rank:hover,
 .analytics-rank[aria-pressed="true"] {
-  background: var(--color-background-hover);
+  background: var(--color-foreground-ghost-hover);
 }
 .analytics-rank .analytics-chart-label span {
   color: var(--color-foreground-primary-information);
@@ -148,12 +141,9 @@
 .analytics-measure-details dd {
   margin: 0;
 }
-.analytics-panel .analytics-asof {
+.analytics-overview .analytics-asof {
   margin-block-start: auto;
-  padding-block-start: var(--dimension-200);
-}
-.analytics-panel .analytics-empty {
-  margin-block-start: var(--dimension-150);
+  padding-block-start: var(--dimension-100);
 }
 .analytics-results-heading,
 .analytics-jobs li {
@@ -212,4 +202,31 @@
   width: fit-content;
   margin-block-start: var(--dimension-100);
   font-size: var(--dimension-size-fontSize-300);
+}
+
+@media (max-width: 36rem) {
+  .monitor-table.analytics-table {
+    /* Keep the visually hidden header inside the scrolling content. */
+    position: relative;
+    min-inline-size: 0;
+    table-layout: auto;
+  }
+  .analytics-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  .analytics-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--dimension-100);
+    border-block-end: var(--dimension-stroke-thickness-medium) solid var(--color-border-muted);
+  }
+  .analytics-table tbody td {
+    border: 0;
+    min-inline-size: 0;
+    padding-block: var(--dimension-050);
+  }
 }
