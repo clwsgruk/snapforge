@@ -1,3 +1,5 @@
+import { Timeline } from "@canonical/react-ds-global";
+
 import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationPhase, OperationRun, SnapshotOperation } from "@monitor/lib/dashboard-types";
@@ -20,7 +22,7 @@ function AttemptGroup({
   const linked = new Set<string>();
 
   return (
-    <li className="workflow-attempt">
+    <Timeline.Event role="listitem" className="workflow-attempt">
       <div className="workflow-attempt__header">
         <GitHubLink url={actionsRunURL(run)}>
           Run #{run.run_id} · attempt {run.run_attempt}
@@ -68,7 +70,7 @@ function AttemptGroup({
           );
         })}
       </ol>
-    </li>
+    </Timeline.Event>
   );
 }
 
@@ -89,11 +91,19 @@ export function WorkflowRuns({ operation }: { operation: SnapshotOperation }): R
       {groups.length === 0 ? (
         <p>No Actions run linked.</p>
       ) : (
-        <ol className="workflow-timeline" aria-label="Workflow runs, newest first">
-          {groups.map(({ key, run, phases }) => (
-            <AttemptGroup key={key} run={run} phases={phases} rounds={rounds} showRepository={repositories.size > 1} />
-          ))}
-        </ol>
+        <Timeline className="workflow-timeline">
+          <Timeline.Content role="list" aria-label="Workflow runs, newest first">
+            {groups.map(({ key, run, phases }) => (
+              <AttemptGroup
+                key={key}
+                run={run}
+                phases={phases}
+                rounds={rounds}
+                showRepository={repositories.size > 1}
+              />
+            ))}
+          </Timeline.Content>
+        </Timeline>
       )}
       {repositories.size === 1 && <small className="workflow-repository">{groups[0].run.repository}</small>}
     </section>

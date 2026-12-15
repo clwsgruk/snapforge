@@ -144,6 +144,10 @@ test("open an inherited transcript directly from a repair and keep the sidebar",
   );
   await expect(panel.getByRole("region", { name: "Summary" }).getByRole("list")).toHaveCount(0);
   await expect(panel.getByRole("heading", { name: /GitHub Actions/ })).toHaveCount(1);
+  await expect(timeline.getByRole("link").first()).toHaveAttribute(
+    "href",
+    "https://github.com/clwsgruk/snapforge/actions/runs/51/attempts/1",
+  );
   await expect(timeline.getByRole("link", { name: /repair job log/ }).first()).toHaveAttribute(
     "href",
     "https://github.com/clwsgruk/snapforge/actions/runs/51/job/5101",
