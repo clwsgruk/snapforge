@@ -3,13 +3,13 @@ import { Button } from "@canonical/react-ds-global";
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { operationLabel, operationReason } from "@monitor/lib/operation-presentation";
+import { latestActionsRunURL } from "@monitor/lib/workflow-runs";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { PendingRepairLinks } from "@monitor/views/dashboard/components/decision-links";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import type { RetryRow } from "@monitor/views/dashboard/lib/decision-queue";
 import { decisionToken, type DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
-import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
-import { operationLabel, operationReason } from "@monitor/views/workflows/lib/operation-presentation";
 
 type RetryCardProps = {
   row: RetryRow;

@@ -1,10 +1,10 @@
 import { AppLink, openHistoryRow } from "@monitor/app/router";
 import { GitHubLink } from "@monitor/components/github-link";
 import type { PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { operationTitle } from "@monitor/lib/operation-presentation";
+import { latestActionsRunURL } from "@monitor/lib/workflow-runs";
 import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detail-url";
 import type { ActionRow } from "@monitor/views/dashboard/lib/decision-queue";
-import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
-import { operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
 
 const sourceLabel = (action: PendingSnapshotAction): string => {
   switch (action.kind) {

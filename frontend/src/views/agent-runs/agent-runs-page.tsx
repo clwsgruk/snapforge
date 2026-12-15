@@ -6,16 +6,16 @@ import { RepositoryFilter } from "@monitor/components/filter-field";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { HistoryToolbar } from "@monitor/components/history-toolbar";
+import { OperationDetailView } from "@monitor/components/operation/operation-detail";
+import { runKindLabel, sessionsFor, type AgentRun } from "@monitor/components/session/agent-run";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
+import { humanize } from "@monitor/lib/format";
 import { paginate, positivePage, type ResultPage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
-import { newestOperations } from "@monitor/views/workflows/lib/operation-graph";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
+import { newestOperations } from "@monitor/lib/workflow-runs";
 
-import { runKindLabel, sessionsFor, type AgentRun } from "./agent-run";
 import { AgentSessionDetail, useAgentSession } from "./agent-session-detail";
 
 type RunFilters = { kind: string; repository: string };

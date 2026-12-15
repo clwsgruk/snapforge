@@ -1,7 +1,8 @@
 import { AppLink, followDetail } from "@monitor/app/router";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { retryLineage } from "@monitor/views/workflows/lib/operation-graph";
-import { operationLabel, operationTitle } from "@monitor/views/workflows/lib/operation-presentation";
+import { operationLabel, operationTitle } from "@monitor/lib/operation-presentation";
+
+import { retryLineage } from "./operation-graph";
 
 export const OperationLineage = ({
   operation,

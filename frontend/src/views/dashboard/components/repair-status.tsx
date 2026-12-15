@@ -5,9 +5,9 @@ import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { operationLabel, operationReason, operationTone } from "@monitor/lib/operation-presentation";
 import { repositoryName } from "@monitor/lib/repository";
-import { latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
-import { operationLabel, operationReason, operationTone } from "@monitor/views/workflows/lib/operation-presentation";
+import { latestActionsRunURL } from "@monitor/lib/workflow-runs";
 
 const RepairCard = ({ repair, href }: { repair: SnapshotOperation; href: string }): React.JSX.Element => {
   const attempts = repair.attempts ?? [];

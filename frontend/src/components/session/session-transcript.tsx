@@ -1,3 +1,4 @@
+import "./session-transcript.css";
 import { useState } from "react";
 
 import { ReviewJSON, answerFocus, parseObject } from "@monitor/components/review-json";

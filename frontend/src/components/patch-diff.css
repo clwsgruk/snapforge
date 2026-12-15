@@ -3,7 +3,7 @@
   padding: 0.5rem 0;
   max-block-size: 24rem;
   overflow: auto;
-  border: 1px solid var(--drawer-line);
+  border: 1px solid var(--color-border-muted);
   background: #fafbf9;
   white-space: pre;
 }
@@ -31,9 +31,9 @@
   background: #edf2f6;
 }
 .patch-diff .diff-file {
-  background: var(--drawer-surface);
+  background: var(--color-background-container);
   font-weight: var(--typography-weight-medium);
 }
 .patch-diff .diff-path {
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
 }

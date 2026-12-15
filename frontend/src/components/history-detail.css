@@ -1,14 +1,8 @@
 .history-detail {
   --drawer-gutter: 1.5rem;
   --drawer-gap: 1.125rem;
-  --drawer-line: var(--color-border-muted);
-  --drawer-muted: var(--color-text-muted);
-  --drawer-surface: var(--color-background-container);
-  --drawer-ink: var(--color-text);
-  --drawer-link: var(--color-text-link);
-  --drawer-accent: var(--color-text-branded);
   background: var(--color-background);
-  color: var(--drawer-ink);
+  color: var(--color-text);
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -45,7 +39,7 @@
 .history-detail__header {
   background: var(--color-background);
   padding: 1.1875rem var(--drawer-gutter) 0.875rem;
-  border-bottom: 1px solid var(--drawer-line);
+  border-bottom: 1px solid var(--color-border-muted);
 }
 .history-detail__top,
 .history-detail__title,
@@ -63,7 +57,7 @@
 }
 .history-detail__source,
 .history-detail__context {
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
   font-size: 0.875rem;
   line-height: 1.2;
 }
@@ -99,14 +93,14 @@
   inline-size: 2rem;
   block-size: 2rem;
   min-block-size: 2rem;
-  border: 1px solid var(--drawer-line);
+  border: 1px solid var(--color-border-muted);
   border-radius: 3px;
   background: var(--color-background);
   color: inherit;
   cursor: pointer;
 }
 .history-detail__actions :is(a, button):hover {
-  background: var(--drawer-surface);
+  background: var(--color-background-container);
 }
 .history-detail__body {
   min-block-size: 0;
@@ -118,7 +112,7 @@
   margin: var(--drawer-gap) var(--drawer-gutter);
 }
 .history-detail__body a.app-link {
-  color: var(--drawer-link);
+  color: var(--color-text-link);
   font-weight: 550;
   font-size: 0.875rem;
 }
@@ -155,13 +149,13 @@
   gap: 0.75rem;
   align-items: baseline;
   padding: 0.5625rem 0;
-  border-bottom: 1px solid var(--drawer-line);
+  border-bottom: 1px solid var(--color-border-muted);
 }
 .history-facts > div:last-child {
   border: 0;
 }
 .history-facts dt {
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
   font-size: 0.8125rem;
 }
 .history-facts dd {

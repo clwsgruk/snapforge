@@ -1,11 +1,11 @@
 import "./repair-summary.css";
 import { parseObject } from "@monitor/components/review-json";
+import type { Session } from "@monitor/components/session/session-record";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { isString } from "@monitor/lib/json";
-import type { Session } from "@monitor/views/agent-runs/session-record";
+import { operationLabel, operationReason, repairStagingLabel } from "@monitor/lib/operation-presentation";
 
-import { operationLabel, operationReason, repairStagingLabel } from "./lib/operation-presentation";
-import type { RepairRound } from "./lib/repair-rounds";
+import type { RepairRound } from "./repair-rounds";
 
 function agentSummary(session?: Session | null): string | undefined {
   if (!session || !["completed", "no-change"].includes(session.status)) return undefined;

@@ -3,7 +3,7 @@ import type { ComponentProps, ReactElement } from "react";
 import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TableSurface } from "@monitor/components/table-surface";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
+import { humanize } from "@monitor/lib/format";
 import "@monitor/views/dashboard/components/dashboard-table.css";
 
 type DashboardTableProps = {

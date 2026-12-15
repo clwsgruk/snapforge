@@ -1,5 +1,5 @@
-import type { OperationPhase, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { repositoryName } from "@monitor/lib/repository";
+import type { OperationPhase, SnapshotOperation } from "./dashboard-types";
+import { repositoryName } from "./repository";
 
 export type Tone = "success" | "error" | "warning" | "information";
 
@@ -10,12 +10,6 @@ const kindTitles: Record<SnapshotOperation["kind"], string> = {
   decision: "Decision",
   apply: "Apply",
   measure: "Measure",
-};
-
-export const humanize = (value: string): string => {
-  const words = value.replaceAll(/[._-]+/g, " ").trim();
-
-  return words ? words[0].toUpperCase() + words.slice(1) : "Not recorded";
 };
 
 export const operationTitle = (operation: Pick<SnapshotOperation, "kind">): string => kindTitles[operation.kind];

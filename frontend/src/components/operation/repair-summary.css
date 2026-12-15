@@ -7,11 +7,11 @@
 .repair-summary__agent {
   margin-top: 0.75rem;
   padding-inline-start: 0.75rem;
-  border-inline-start: 3px solid var(--drawer-accent);
+  border-inline-start: 3px solid var(--color-text-branded);
 }
 .repair-summary__agent strong {
   display: block;
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
   font-size: 0.8125rem;
   font-weight: 550;
   margin-bottom: 0.25rem;

@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
+
+import { RepairEvidence } from "./repair-evidence";
 
 afterEach(() => {
   cleanup();

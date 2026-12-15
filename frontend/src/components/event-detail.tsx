@@ -1,8 +1,9 @@
-import { GitHubLink } from "@monitor/components/github-link";
-import { ReviewCard } from "@monitor/components/review-card";
-import { UtcTime } from "@monitor/components/utc-time";
 import type { ActionEvent } from "@monitor/lib/dashboard-types";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
+import { humanize } from "@monitor/lib/format";
+
+import { GitHubLink } from "./github-link";
+import { ReviewCard } from "./review-card";
+import { UtcTime } from "./utc-time";
 
 export function EventDetail({ event }: { event: ActionEvent }): React.JSX.Element {
   return (

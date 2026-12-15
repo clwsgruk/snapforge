@@ -1,6 +1,6 @@
 import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { OperationReceipt } from "@monitor/lib/dashboard-types";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
+import { humanize } from "@monitor/lib/format";
 
 export const ReceiptList = ({ receipts }: { receipts: OperationReceipt[] }): React.JSX.Element => (
   <ul className="operation-receipt-list">

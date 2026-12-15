@@ -1,5 +1,5 @@
+import { sessionsFor, type AgentRun } from "@monitor/components/session/agent-run";
 import type { OperationAttempt, PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { sessionsFor, type AgentRun } from "@monitor/views/agent-runs/agent-run";
 
 export type RepairRound = {
   attempt: OperationAttempt;

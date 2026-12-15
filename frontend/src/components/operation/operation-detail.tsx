@@ -3,32 +3,26 @@ import { type ReactNode, useMemo } from "react";
 import { withRevision } from "@monitor/app/revision-url";
 import { returnToDetail, useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
+import { EventCards } from "@monitor/components/event-detail";
 import { HistoryDetail } from "@monitor/components/history-detail";
+import { sessionsFor } from "@monitor/components/session/agent-run";
+import { SessionCards, useOperationSessions } from "@monitor/components/session/operation-sessions";
+import { AgentUsage } from "@monitor/components/session/session-review";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { relativeTime } from "@monitor/lib/format";
-import { sessionsFor } from "@monitor/views/agent-runs/agent-run";
-import { SessionCards, useOperationSessions } from "@monitor/views/agent-runs/operation-sessions";
-import { AgentUsage } from "@monitor/views/agent-runs/session-review";
-import { EventCards } from "@monitor/views/audit-log/event-detail";
-import {
-  humanize,
-  operationLabel,
-  operationScope,
-  operationTitle,
-  operationTone,
-} from "@monitor/views/workflows/lib/operation-presentation";
-import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
-import { OperationLineage } from "@monitor/views/workflows/operation-lineage";
-import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
-import { ReceiptList } from "@monitor/views/workflows/operation-receipts";
-import { RepairAttempts } from "@monitor/views/workflows/repair-attempts";
-import { RepairEvidence } from "@monitor/views/workflows/repair-evidence";
+import { humanize, relativeTime } from "@monitor/lib/format";
+import { operationLabel, operationScope, operationTitle, operationTone } from "@monitor/lib/operation-presentation";
 
-import { repairRounds, visibleFiles } from "./lib/repair-rounds";
+import { artifactEvidence, EvidenceList } from "./operation-evidence";
+import { OperationLineage } from "./operation-lineage";
+import { WorkflowRuns } from "./operation-phases";
+import { ReceiptList } from "./operation-receipts";
+import { RepairAttempts } from "./repair-attempts";
+import { RepairEvidence } from "./repair-evidence";
+import { repairRounds, visibleFiles } from "./repair-rounds";
 import { repairState, RepairSummary } from "./repair-summary";
 import { RepairTranscript, transcriptURL } from "./repair-transcript";
-import "@monitor/views/workflows/operation-detail.css";
+import "./operation-detail.css";
 
 type OperationDetailViewProps = {
   operation: SnapshotOperation | undefined;

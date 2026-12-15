@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 
 import { AppLink, followDetail, returnToDetail, useLocation } from "@monitor/app/router";
-import type { AgentRun } from "@monitor/views/agent-runs/agent-run";
-import type { Session } from "@monitor/views/agent-runs/session-record";
-import { SessionTranscript } from "@monitor/views/agent-runs/session-transcript";
+import type { AgentRun } from "@monitor/components/session/agent-run";
+import type { Session } from "@monitor/components/session/session-record";
+import { SessionTranscript } from "@monitor/components/session/session-transcript";
 
 export function transcriptURL(path: string, run: string | null): string {
   const url = new URL(path, window.location.href);

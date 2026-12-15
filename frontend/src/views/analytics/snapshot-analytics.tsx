@@ -5,7 +5,7 @@ import { GitHubLink } from "@monitor/components/github-link";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { Dashboard, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { paginate } from "@monitor/lib/pagination";
-import { actionsJobURL, actionsRunURL, latestActionsRunURL } from "@monitor/views/workflows/lib/operation-graph";
+import { actionsJobURL, actionsRunURL, newestOperations, latestActionsRunURL } from "@monitor/lib/workflow-runs";
 
 import { BranchMeasurementPanel } from "./branch-measurement";
 import { ClassifiedFailures } from "./classified-failures";
@@ -73,9 +73,9 @@ export const SnapshotAnalytics = ({ dashboard }: { dashboard: Dashboard }): Reac
   const records = dashboard.classification_history;
   const selected = records.some((record) => record.classifier_id === filter) ? filter : null;
 
-  const failedJobs = dashboard.operations.filter((op) => op.kind === "classify" && op.status === "failed");
-
-  failedJobs.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || a.id.localeCompare(b.id));
+  const failedJobs = newestOperations(
+    dashboard.operations.filter((op) => op.kind === "classify" && op.status === "failed"),
+  );
 
   return (
     <div className="analytics-dashboard">

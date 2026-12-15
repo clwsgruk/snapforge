@@ -33,7 +33,14 @@ and [Audit log](../frontend/src/views/audit-log) share these controls.
 | [HistoryDetail](../frontend/src/components/history-detail.tsx) | Keep source and controls above the title, status beside it and context below. Align tabs, usage and evidence. |
 | [TablePagination](../frontend/src/components/table-pagination.tsx) | Show below populated lists, even one page. Use 25 rows. Pass server navigation URLs or sort and filter locally before computing page count. |
 
-Identify sessions by event and member at the displayed revision. Preserve message
+Routes own selection, filters and return URLs. They pass these to the shared
+[operation detail](../frontend/src/components/operation/operation-detail.tsx).
+Group [workflow runs](../frontend/src/lib/workflow-runs.ts) by repository and
+run ID. Sort dated runs first, then order attempts within each run.
+
+Identify [sessions](../frontend/src/components/session/agent-run.ts) by event
+and member at the displayed revision. Share a download for identical evidence
+within the revision, counting each invocation separately. Retry missing files only. Preserve message
 order, line breaks and quoted role labels. Group adjacent calls by tool and status.
 Expand inputs and call-specific diffs inline. Show model, provider and USD cost
 together. Keep missing costs unknown. Use recorded prompt delimiters and label

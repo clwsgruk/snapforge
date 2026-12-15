@@ -6,6 +6,7 @@ import { TablePagination } from "@monitor/components/table-pagination";
 import { TableSurface } from "@monitor/components/table-surface";
 import { UtcTime } from "@monitor/components/utc-time";
 import type { ClassificationRevision, Finding } from "@monitor/lib/dashboard-types";
+import { newestFirst } from "@monitor/lib/format";
 import { paginate } from "@monitor/lib/pagination";
 
 import { recordedRun } from "./recorded-run";
@@ -59,7 +60,7 @@ export const ClassifiedFailures = ({
 
   const visible = records.filter((record) => !selected || record.classifier_id === selected);
 
-  visible.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id));
+  visible.sort((a, b) => newestFirst(a.created_at, b.created_at) || a.id.localeCompare(b.id));
 
   const { rows, page, pageCount } = paginate(visible, requestedPage);
 

@@ -7,7 +7,7 @@
   overflow: auto;
 }
 .evidence-file > summary {
-  color: var(--drawer-link);
+  color: var(--color-text-link);
   font-size: var(--dimension-size-fontSize-300);
   padding-block: var(--dimension-100);
 }
@@ -16,7 +16,7 @@
 }
 .evidence-file > summary small {
   float: inline-end;
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
   margin-inline-start: var(--dimension-100);
   font-size: var(--dimension-size-fontSize-250);
 }

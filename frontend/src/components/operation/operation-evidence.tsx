@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 
 import { GitHubLink } from "@monitor/components/github-link";
 import type { OperationEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { evidenceURL } from "@monitor/views/workflows/lib/operation-graph";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
+import { humanize } from "@monitor/lib/format";
+
+import { evidenceURL } from "./operation-graph";
 
 export const artifactEvidence = (evidence: OperationEvidence[], operation: SnapshotOperation): OperationEvidence[] => {
   const hasPublishedPatch = operation.public_evidence?.some((file) => file.ref.kind === "patch");

@@ -1,6 +1,6 @@
 .review-json {
   min-width: 0;
-  border: 1px solid var(--drawer-line);
+  border: 1px solid var(--color-border-muted);
   border-radius: var(--dimension-radius-small);
 }
 .review-json__label {
@@ -74,7 +74,7 @@
   cursor: pointer;
   background: var(--color-background);
   border: 0;
-  border-top: 1px solid var(--drawer-line);
+  border-top: 1px solid var(--color-border-muted);
   padding: 0.625rem 0.75rem;
   color: inherit;
   font: inherit;

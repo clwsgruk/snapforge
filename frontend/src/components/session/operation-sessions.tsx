@@ -2,8 +2,8 @@ import { useCallback, useMemo } from "react";
 
 import { ReviewCard } from "@monitor/components/review-card";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
+import { humanize } from "@monitor/lib/format";
 import { evidenceURL } from "@monitor/lib/public-evidence";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
 
 import type { AgentRun } from "./agent-run";
 import { readSession, type Session, usd } from "./session-record";

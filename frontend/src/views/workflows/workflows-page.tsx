@@ -4,16 +4,16 @@ import { expandedOperationID } from "@monitor/app/operation-route";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { RepositoryFilter } from "@monitor/components/filter-field";
 import { HistoryToolbar } from "@monitor/components/history-toolbar";
+import { OperationDetailView } from "@monitor/components/operation/operation-detail";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { pageSize, paginate, positivePage } from "@monitor/lib/pagination";
+import { newestOperations } from "@monitor/lib/workflow-runs";
 import {
   views,
   isOperationView,
-  newestOperations,
   operationMatchesView,
   type OperationView,
-} from "@monitor/views/workflows/lib/operation-graph";
-import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
+} from "@monitor/views/workflows/lib/operation-view";
 import { OperationHistory } from "@monitor/views/workflows/operation-history";
 
 const emptyMessages: Record<OperationView, string> = {

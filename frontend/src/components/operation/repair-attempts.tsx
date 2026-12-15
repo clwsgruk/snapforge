@@ -1,10 +1,10 @@
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationAttempt } from "@monitor/lib/dashboard-types";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { artifactEvidence, EvidenceList } from "@monitor/views/workflows/operation-evidence";
+import { humanize } from "@monitor/lib/format";
 
 import { AttemptEvidence } from "./attempt-evidence";
-import type { RepairRound } from "./lib/repair-rounds";
+import { artifactEvidence, EvidenceList } from "./operation-evidence";
+import type { RepairRound } from "./repair-rounds";
 
 const attemptTone = (attempt: OperationAttempt): "success" | "error" | "warning" | "information" => {
   if (attempt.status === "validated") return "success";

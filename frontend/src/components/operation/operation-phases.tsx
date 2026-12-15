@@ -3,10 +3,11 @@ import { Timeline } from "@canonical/react-ds-global";
 import { GitHubLink } from "@monitor/components/github-link";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationPhase, OperationRun, SnapshotOperation } from "@monitor/lib/dashboard-types";
-import { relativeTime } from "@monitor/lib/format";
+import { humanize, relativeTime } from "@monitor/lib/format";
+import { phaseTone } from "@monitor/lib/operation-presentation";
+import { actionsJobURL, actionsRunURL, workflowAttempts } from "@monitor/lib/workflow-runs";
 
-import { actionsJobURL, actionsRunURL, phasesForAttempt, workflowAttempts } from "./lib/operation-graph";
-import { humanize, phaseTone } from "./lib/operation-presentation";
+import { phasesForAttempt } from "./operation-graph";
 
 function AttemptGroup({
   run,

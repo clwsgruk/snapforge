@@ -9,7 +9,6 @@ import { evidenceURL } from "@monitor/lib/public-evidence";
 
 import type { AgentRun } from "./agent-run";
 import { type Session, usd } from "./session-record";
-import "./agent-runs.css";
 
 export function AgentUsage({
   sessions,

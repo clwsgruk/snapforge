@@ -8,18 +8,16 @@ import type {
   OperationPhase,
   SnapshotOperation,
 } from "@monitor/lib/dashboard-types";
-import { emptyDashboard } from "@monitor/test-dashboard";
 import {
   actionsJobURL,
   actionsRunURL,
-  evidenceURL,
   latestActionsRunURL,
-  phasesForAttempt,
   newestOperations,
   workflowAttempts,
-  retryLineage,
-} from "@monitor/views/workflows/lib/operation-graph";
+} from "@monitor/lib/workflow-runs";
+import { emptyDashboard } from "@monitor/test-dashboard";
 
+import { evidenceURL, phasesForAttempt, retryLineage } from "./operation-graph";
 import { repairRounds } from "./repair-rounds";
 
 const controller = emptyDashboard.controller_repository;

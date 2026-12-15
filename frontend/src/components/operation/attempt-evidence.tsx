@@ -3,9 +3,10 @@ import { useState } from "react";
 import { EvidenceContent, EvidenceFile } from "@monitor/components/evidence-file";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { OperationValidation, PublicEvidence } from "@monitor/lib/dashboard-types";
+import { humanize } from "@monitor/lib/format";
+import { type Tone } from "@monitor/lib/operation-presentation";
 
-import { humanize, type Tone } from "./lib/operation-presentation";
-import type { RepairRound } from "./lib/repair-rounds";
+import type { RepairRound } from "./repair-rounds";
 import { TranscriptLink } from "./repair-transcript";
 
 type Log = { file: PublicEvidence; command: number };

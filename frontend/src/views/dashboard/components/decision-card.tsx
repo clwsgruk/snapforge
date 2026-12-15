@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { operationReason } from "@monitor/lib/operation-presentation";
 import { repositoryName } from "@monitor/lib/repository";
 import { outcomeFor, type Submission } from "@monitor/views/dashboard/lib/decision-state";
-import { operationReason } from "@monitor/views/workflows/lib/operation-presentation";
 
 type DecisionCardProps = {
   id: string;

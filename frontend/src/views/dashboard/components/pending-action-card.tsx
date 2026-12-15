@@ -4,13 +4,13 @@ import { GitHubLink } from "@monitor/components/github-link";
 import { ReceiptEffectLink } from "@monitor/components/receipt-effect-link";
 import type { Dashboard, PendingSnapshotAction, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { relativeTime } from "@monitor/lib/format";
+import { operationLabel } from "@monitor/lib/operation-presentation";
 import { DecisionCard, DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
 import { DecisionControls } from "@monitor/views/dashboard/components/decision-controls";
 import { DecisionLinks } from "@monitor/views/dashboard/components/decision-links";
 import type { ActionRow } from "@monitor/views/dashboard/lib/decision-queue";
 import { decisionToken, type DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 import { proposalStagingReceipt } from "@monitor/views/dashboard/lib/operation-effect";
-import { operationLabel } from "@monitor/views/workflows/lib/operation-presentation";
 
 const decisionLabels = new Map([
   ["proposal-approval", "PR approval"],

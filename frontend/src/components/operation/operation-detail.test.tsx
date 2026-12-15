@@ -5,7 +5,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { PublicEvidence, SnapshotOperation } from "@monitor/lib/dashboard-types";
 import { emptyDashboard } from "@monitor/test-dashboard";
 import { operations } from "@monitor/test-operations";
-import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
+
+import { OperationDetailView } from "./operation-detail";
 
 const operation = (id: string): SnapshotOperation => {
   const found = operations.find((candidate) => candidate.id === id);

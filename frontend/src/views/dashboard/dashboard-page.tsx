@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 
 import { AppLink, closeHistory, openHistoryRow, useLocation } from "@monitor/app/router";
+import { OperationDetailView } from "@monitor/components/operation/operation-detail";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import type { Dashboard } from "@monitor/lib/dashboard-types";
 import { DecisionFeedback } from "@monitor/views/dashboard/components/decision-card";
@@ -15,7 +16,6 @@ import { dashboardDetailURL } from "@monitor/views/dashboard/lib/dashboard-detai
 import { decisionQueue, type DecisionQueue } from "@monitor/views/dashboard/lib/decision-queue";
 import type { DecisionRequests } from "@monitor/views/dashboard/lib/decision-state";
 import { disabledWorkflowRows } from "@monitor/views/dashboard/lib/workflow-enablement";
-import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
 import "@monitor/views/dashboard/dashboard.css";
 
 type DashboardPageProps = { dashboard: Dashboard | null; onChanged: () => void };

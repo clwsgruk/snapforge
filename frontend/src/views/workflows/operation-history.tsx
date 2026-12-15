@@ -3,14 +3,9 @@ import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/histo
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import type { SnapshotOperation } from "@monitor/lib/dashboard-types";
+import { humanize } from "@monitor/lib/format";
+import { operationLabel, operationScope, operationTitle, operationTone } from "@monitor/lib/operation-presentation";
 import type { ResultPage } from "@monitor/lib/pagination";
-import {
-  humanize,
-  operationLabel,
-  operationScope,
-  operationTitle,
-  operationTone,
-} from "@monitor/views/workflows/lib/operation-presentation";
 
 const OperationHistoryRow = ({
   operation,

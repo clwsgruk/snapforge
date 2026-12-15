@@ -1,3 +1,9 @@
+.agent-run-result pre {
+  max-block-size: 28rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .session-lead {
   padding: 0;
   font-size: 1rem;
@@ -5,7 +11,7 @@
 }
 .agent-usage {
   container: agent-usage / inline-size;
-  border: 1px solid var(--drawer-line);
+  border: 1px solid var(--color-border-muted);
   border-radius: var(--dimension-radius-small);
   background: var(--color-background-container);
   padding: 0.8125rem 0.9375rem;
@@ -23,7 +29,7 @@
 }
 .agent-usage small,
 .agent-metrics dt {
-  color: var(--drawer-muted);
+  color: var(--color-text-muted);
   font-size: 0.8125rem;
   line-height: 1.4;
 }
@@ -42,7 +48,7 @@
 }
 .agent-metrics > div + div {
   padding-inline-start: 0.75rem;
-  border-inline-start: 1px solid var(--drawer-line);
+  border-inline-start: 1px solid var(--color-border-muted);
 }
 .agent-metrics dd {
   margin: 0.1875rem 0 0;
@@ -58,7 +64,7 @@
 }
 .session-evidence {
   min-width: 0;
-  border: 1px solid var(--drawer-line);
+  border: 1px solid var(--color-border-muted);
   border-radius: var(--dimension-radius-small);
   overflow: hidden;
 }
@@ -76,8 +82,8 @@
   padding: 0.625rem 0.75rem;
   justify-content: space-between;
   gap: 0.5rem;
-  background: var(--drawer-surface);
-  border-bottom: 1px solid var(--drawer-line);
+  background: var(--color-background-container);
+  border-bottom: 1px solid var(--color-border-muted);
 }
 .review-switch:empty {
   display: none;

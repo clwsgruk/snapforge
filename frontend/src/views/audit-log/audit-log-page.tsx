@@ -5,15 +5,20 @@ import { expandedOperationID } from "@monitor/app/operation-route";
 import { navigate, openHistoryRow, closeHistory, useLocation } from "@monitor/app/router";
 import { DetailSections } from "@monitor/components/detail-sections";
 import { EmptyTableRow } from "@monitor/components/empty-state";
+import { EventDetail } from "@monitor/components/event-detail";
 import { FilterField, RepositoryFilter, SelectFilter } from "@monitor/components/filter-field";
 import { GitHubLink } from "@monitor/components/github-link";
 import { HistoryDetail } from "@monitor/components/history-detail";
 import { HistoryTable, HistoryRow, HistoryCell } from "@monitor/components/history-table";
 import { HistoryToolbar } from "@monitor/components/history-toolbar";
+import { OperationDetailView } from "@monitor/components/operation/operation-detail";
+import { WorkflowRuns } from "@monitor/components/operation/operation-phases";
+import { OwningOperation } from "@monitor/components/operation/owning-operation";
 import { StatusIndicator } from "@monitor/components/status-indicator";
 import { TablePagination } from "@monitor/components/table-pagination";
 import { usePolledResource } from "@monitor/hooks/use-polled-resource";
 import type { ActionEvent, ActionEventPage, Dashboard } from "@monitor/lib/dashboard-types";
+import { humanize } from "@monitor/lib/format";
 import { positivePage } from "@monitor/lib/pagination";
 import { repositoryName } from "@monitor/lib/repository";
 import {
@@ -21,12 +26,6 @@ import {
   getActionEvents,
   type ActionEventFilters,
 } from "@monitor/views/audit-log/lib/get-action-events";
-import { humanize } from "@monitor/views/workflows/lib/operation-presentation";
-import { OperationDetailView } from "@monitor/views/workflows/operation-detail";
-import { WorkflowRuns } from "@monitor/views/workflows/operation-phases";
-import { OwningOperation } from "@monitor/views/workflows/owning-operation";
-
-import { EventDetail } from "./event-detail";
 
 const actorTypes = [
   { key: "", label: "All" },
