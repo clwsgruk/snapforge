@@ -373,3 +373,22 @@ func TestRerunRejectsStaleObservationsBeforeAccessingTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestOlderPagesClaimsNeedFreshReviewBeforeAccessingTarget(t *testing.T) {
+	for _, workflow := range []string{OperatorWorkflow, operation.MonitorWorkflow} {
+		for _, classifier := range []string{"github-pages-state", "job-consensus"} {
+			d, claim := timeoutClaim(workflow, "failure", 99, 1)
+			finding := &d.Findings[0]
+			finding.ObservationRef = "scan:old"
+			verdict := &d.Classifications[0]
+			verdict.ClassifierID = classifier
+			verdict.ID = operation.AssessmentID(finding.ID, finding.ObservationRef, "triage-v22", classifier)
+			target := &fakeTarget{}
+
+			event, err := ExecuteClaim(t.Context(), d, claim.ID, claim.Owner.Run, ClaimTarget{GitHub: target}, nil, func() time.Time { return claim.CreatedAt })
+			if err != nil || event.Outcome != operation.OutcomeStaleBinding || len(target.calls) > 0 {
+				t.Fatalf("%s %s outcome %s, calls %+v, err %v", workflow, classifier, event.Outcome, target.calls, err)
+			}
+		}
+	}
+}

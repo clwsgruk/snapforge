@@ -22,7 +22,7 @@ const (
 	RecoveryOrdinary = ""
 	// RecoveryGitHubTimeout also permits reruns of cancelled or timed-out attempts with a trusted timeout diagnosis.
 	RecoveryGitHubTimeout = "github-timeout"
-	// RecoverySnapcraftBadRequest distinguishes remote BadRequest failures during job consensus.
+	// RecoverySnapcraftBadRequest permits one rerun per failed attempt when all jobs agree.
 	RecoverySnapcraftBadRequest = "snapcraft-bad-request"
 	// RecoveryPagesState flags a Pages deployment for a live state check before recovery.
 	RecoveryPagesState = "pages-state"

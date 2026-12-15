@@ -83,10 +83,17 @@ are recorded separately from deterministic routes.
 ## Pages state-aware recovery
 
 The `github-pages-state` diagnosis sets the `pages-state` recovery policy.
-Triage distinguishes this policy from ordinary, timeout and Snapcraft BadRequest
-recovery when checking consensus. The [scan projection](../internal/scan/projection.go)
-only carries a dedicated flag for timeouts. **Check the live deployment before
-retrying.** The automatic rerun check for a completed `failure` skips this step.
+**Check the live deployment before retrying.** The
+assessment preserves the transient diagnosis and evidence but withholds rerun
+authority, even when all jobs agree. It does not request an agent verdict.
+A Pages service outage can still qualify for an ordinary rerun.
+
+Policy `triage-v23` also protects outstanding claims. Earlier Pages state
+diagnoses and ambiguous multi-job verdicts require a fresh scan before a new
+write. A recorded GitHub timeout remains subject to its exact attempt checks.
+A Snapcraft BadRequest still permits one rerun per failed attempt when all
+participating jobs agree on that recovery. A mix of BadRequest and ordinary
+transient diagnoses requires review.
 
 ## Change a rule
 

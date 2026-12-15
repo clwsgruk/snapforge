@@ -55,6 +55,13 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 		return Assessment{}, err
 	}
 
+	// A known Pages deployment conflict needs live state review even when
+	// every job agrees. Preserve the diagnosis without authorizing a rerun.
+	if signal.Recovery == RecoveryPagesState {
+		signal.Authoritative = false
+		signal.ReviewRequired = true
+	}
+
 	signal.Summary = operation.Diagnostic(signal.Summary)
 	for index, evidence := range signal.Evidence {
 		signal.Evidence[index] = operation.Diagnostic(evidence)

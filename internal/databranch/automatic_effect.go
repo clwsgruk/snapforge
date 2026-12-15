@@ -102,6 +102,14 @@ func CurrentRerunBinding(d Dashboard, finding observation.Finding) *EffectBindin
 		return nil
 	}
 
+	// Earlier scans authorized Pages state review as an ordinary rerun.
+	// A historical consensus hides its component diagnoses. Unless the
+	// timeout flag disambiguates it, require a current-policy assessment.
+	if verdict.ClassifierID == "github-pages-state" || (verdict.ClassifierID == "job-consensus" && !verdict.GitHubJobTimeout &&
+		verdict.ID != operation.AssessmentID(finding.ID, finding.ObservationRef, operation.ClassificationPolicyRevision, verdict.ClassifierID)) {
+		return nil
+	}
+
 	for _, run := range d.Observations.FailedRuns {
 		if run.Repository != finding.Repository || !operation.ValidRepository(run.Repository) || run.ID <= 0 || run.Attempt < 1 ||
 			run.AttemptURL() != finding.SourceURL || !effectHeadSHA.MatchString(run.HeadSHA) || run.Status != "completed" {

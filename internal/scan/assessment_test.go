@@ -144,3 +144,54 @@ func TestTimeoutRecoverySurvivesScanPublication(t *testing.T) {
 		})
 	}
 }
+
+func TestFailedRunRecoverySurvivesScanPublication(t *testing.T) {
+	const (
+		conflict   = "Deployment failed, try again later."
+		outage     = "No server is currently available to service your request"
+		badRequest = "snapcraft internal error: BadRequest()"
+	)
+	for _, tc := range []struct {
+		name     string
+		failures []string
+		id       string
+		rerun    bool
+	}{
+		{"pages deployment", []string{conflict}, "github-pages-state", false},
+		{"multiple deployments", []string{conflict, conflict}, "job-consensus", false},
+		{"pages outage", []string{outage}, "github-pages-unavailable", true},
+		{"multiple outages", []string{outage, outage}, "job-consensus", true},
+		{"deployment after outage", []string{outage, conflict}, "mixed-job-evidence", false},
+		{"snapcraft bad request", []string{badRequest}, "snapcraft-bad-request", true},
+		{"different retry contracts", []string{outage, badRequest}, "mixed-job-evidence", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			jobs := make([]replayJob, len(tc.failures))
+			for i, line := range tc.failures {
+				jobs[i] = replayJob{ID: strconv.Itoa(i + 1), Conclusion: "failure", Log: "##[group]Run actions/deploy-pages@v4\n" + line}
+			}
+
+			gateway := replayGateway{jobs: jobs, path: ".github/workflows/release.yml"}
+
+			repo := New(gateway).collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(triage.Registry(), nil), "snapcrafters/example", "scan:fixture")
+			if len(repo.Assessments) != 1 || repo.Assessments[0].AgentRequired || repo.Assessments[0].ReviewRequired == tc.rerun {
+				t.Errorf("unexpected diagnosis routing %+v", repo.Assessments)
+			}
+
+			ref, data, err := prepareScanRepository(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := operation.DecodeScanRepository(data, ref)
+			if err != nil || !result.Complete || len(result.Classifications) != 1 || len(result.ClassificationSources) != 0 || result.Classifications[0].ClassifierID != tc.id {
+				t.Fatalf("published diagnosis %+v, err %v", result, err)
+			}
+
+			d := databranch.Dashboard{Observations: databranch.Snapshot{FailedRuns: result.Observation.FailedRuns}, Classifications: result.Classifications}
+			if got := databranch.CurrentRerunBinding(d, result.Findings[0]); (got != nil) != tc.rerun {
+				t.Fatalf("rerun binding %+v for %+v", got, d.Classifications[0])
+			}
+		})
+	}
+}

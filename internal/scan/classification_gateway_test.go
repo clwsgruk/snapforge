@@ -64,7 +64,7 @@ func (g replayGateway) response(endpoint string) (any, error) {
 			"id":          1,
 			"workflow_id": 1,
 			"run_attempt": 1,
-			"head_sha":    "original",
+			"head_sha":    strings.Repeat("a", 40),
 			"status":      "completed",
 			"conclusion":  "failure",
 			"event":       "push",
