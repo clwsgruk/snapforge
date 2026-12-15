@@ -4,7 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
+	"io"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,19 +18,33 @@ type notificationTarget struct {
 	comments  []map[string]any
 	calls     []targetCall
 	posted    any
+	state     string
+	pull      string
+	reviewers string
+	postErr   error
 }
 
 func (f *notificationTarget) Get(_ context.Context, path string, target any) error {
 	f.calls = append(f.calls, targetCall{method: "GET", path: path})
 
 	var value any
-	if strings.HasSuffix(path, "/comments") || strings.Contains(path, "/comments?") {
+
+	switch path {
+	case "repos/snapcrafters/example/pulls/7":
+		return json.Unmarshal([]byte(f.pull), target)
+	case "repos/snapcrafters/example/pulls/7/requested_reviewers":
+		return json.Unmarshal([]byte(f.reviewers), target)
+	case "repos/snapcrafters/example/pulls/7/reviews?per_page=100", "repos/snapcrafters/example/pulls/7/comments?per_page=100":
+		return json.Unmarshal([]byte("[]"), target)
+	case "repos/snapcrafters/example/issues/7/comments?per_page=100":
 		value = f.comments
-	} else {
+	case "repos/snapcrafters/example/issues/7":
 		value = map[string]any{
-			"created_at": f.createdAt, "state": "open", "user": map[string]any{"login": "another-user"},
+			"created_at": f.createdAt, "state": f.state, "user": map[string]any{"login": "another-user"},
 			"body": "Testing issue", "assignees": []any{},
 		}
+	default:
+		return io.ErrUnexpectedEOF
 	}
 
 	encoded, err := json.Marshal(value)
@@ -44,7 +59,7 @@ func (f *notificationTarget) Do(_ context.Context, method, path string, body any
 	f.calls = append(f.calls, targetCall{method: method, path: path})
 	f.posted = body
 
-	return nil
+	return f.postErr
 }
 
 func notifyFixture() (databranch.Dashboard, Request) {
@@ -59,8 +74,8 @@ func TestExecuteNotifySkipsAnOperatorReplyAfterTheScan(t *testing.T) {
 		t.Run(login, func(t *testing.T) {
 			dashboard, request := notifyFixture()
 			target := &notificationTarget{
-				createdAt: time.Now().Add(-48 * time.Hour),
-				comments:  []map[string]any{{"user": map[string]any{"login": login}, "body": "Already investigating."}},
+				state: "open", createdAt: request.OccurredAt.Add(-48 * time.Hour),
+				comments: []map[string]any{{"user": map[string]any{"login": login}, "body": "Already investigating."}},
 			}
 
 			event, err := executeFixture(t, dashboard, request, target)
@@ -73,7 +88,7 @@ func TestExecuteNotifySkipsAnOperatorReplyAfterTheScan(t *testing.T) {
 
 func TestExecuteNotifyHonoursIssueCreationCooldown(t *testing.T) {
 	dashboard, request := notifyFixture()
-	target := &notificationTarget{createdAt: time.Now().Add(-time.Hour)}
+	target := &notificationTarget{createdAt: request.OccurredAt.Add(-time.Hour)}
 
 	envelope, err := executeFixture(t, dashboard, request, target)
 	if err != nil {
@@ -82,25 +97,6 @@ func TestExecuteNotifyHonoursIssueCreationCooldown(t *testing.T) {
 
 	if envelope.Outcome != operation.OutcomePolicyRefused || len(target.calls) != 1 || target.calls[0].method != "GET" {
 		t.Fatalf("cooldown outcome = %s, calls = %+v", envelope.Outcome, target.calls)
-	}
-}
-
-func TestExecuteNotifyPostsOnlyAfterAllGuards(t *testing.T) {
-	dashboard, request := notifyFixture()
-	target := &notificationTarget{createdAt: time.Now().Add(-48 * time.Hour), comments: []map[string]any{}}
-
-	envelope, err := executeFixture(t, dashboard, request, target)
-	if err != nil {
-		t.Fatalf("ExecuteClaim(): %v", err)
-	}
-
-	if envelope.Outcome != operation.OutcomeCompleted || len(target.calls) == 0 || target.calls[len(target.calls)-1].method != "POST" {
-		t.Fatalf("FYI outcome = %s, calls = %+v", envelope.Outcome, target.calls)
-	}
-
-	body, ok := target.posted.(map[string]string)
-	if !ok || body["body"] != "FYI @snapcrafters/reviewers" {
-		t.Fatalf("unexpected posted FYI: %v", target.posted)
 	}
 }
 
@@ -114,40 +110,67 @@ func hasWriteCall(calls []targetCall) bool {
 	return false
 }
 
-func TestNotifyPullRequestMentionsReviewersUnlessAlreadyRequested(t *testing.T) {
+func TestNotifyChecksLiveStateBeforePosting(t *testing.T) {
 	const (
-		issue = "repos/snapcrafters/example/issues/7"
-		pull  = "repos/snapcrafters/example/pulls/7"
+		openPull = `{"state":"open","merged":false}`
+		other    = `{"teams":[{"slug":"reviewers-other"}]}`
 	)
-
 	for _, tc := range []struct {
-		name, reviewers string
-		wantPost        bool
+		name, kind, state, pull, reviewers string
+		want                               operation.Outcome
 	}{
-		{"other team", `{"teams":[{"slug":"reviewers-other"}]}`, true},
-		{"reviewers requested", `{"teams":[{"slug":"reviewers"}]}`, false},
+		{"open issue", "issue", "open", "", "", operation.OutcomeCompleted},
+		{"closed issue", "issue", "closed", "", "", operation.OutcomePolicyRefused},
+		{"missing state", "issue", "", "", "", operation.OutcomePolicyRefused},
+		{"other team", "pull-request", "open", openPull, other, operation.OutcomeCompleted},
+		{"reviewers requested", "pull-request", "open", openPull, `{"teams":[{"slug":"reviewers"}]}`, operation.OutcomePolicyRefused},
+		{"merged", "pull-request", "open", `{"state":"open","merged":true}`, other, operation.OutcomePolicyRefused},
+		{"closed pull", "pull-request", "open", `{"state":"closed","merged":false}`, other, operation.OutcomePolicyRefused},
+		{"unknown merge status", "pull-request", "open", `{"state":"open"}`, other, operation.OutcomePolicyRefused},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dashboard, request := notifyFixture()
-			dashboard.PendingActions[0].Effect.IssueKind = "pull-request"
-			target := &fakeGitHub{responses: map[string]string{
-				issue:                            `{"created_at":"2023-01-01T00:00:00Z"}`,
-				pull:                             `{"state":"open","merged":false}`,
-				issue + "/comments?per_page=100": `[]`,
-				pull + "/requested_reviewers":    tc.reviewers,
-				pull + "/reviews?per_page=100":   `[]`,
-				pull + "/comments?per_page=100":  `[]`,
-			}}
+			dashboard.PendingActions[0].Effect.IssueKind = tc.kind
+			target := &notificationTarget{createdAt: request.OccurredAt.Add(-operation.FYICooldown), state: tc.state, pull: tc.pull, reviewers: tc.reviewers}
 
-			_, err := executeFixture(t, dashboard, request, target)
-			if err != nil || (len(target.posts) == 1) != tc.wantPost {
-				t.Fatalf("posts = %v, err = %v", target.posts, err)
+			event, err := executeFixture(t, dashboard, request, target)
+			if err != nil || event.Outcome != tc.want {
+				t.Fatalf("outcome = %s, calls = %v, err = %v", event.Outcome, target.calls, err)
 			}
 
-			if tc.wantPost && target.posts[0].body.(map[string]string)["body"] != "FYI @snapcrafters/reviewers" {
-				t.Fatalf("unexpected PR notification: %v", target.posts[0].body)
+			if tc.want == operation.OutcomePolicyRefused {
+				if hasWriteCall(target.calls) {
+					t.Fatalf("unexpected write: %v", target.calls)
+				}
+
+				return
+			}
+
+			last := len(target.calls) - 1
+
+			want := targetCall{method: "POST", path: "repos/snapcrafters/example/issues/7/comments"}
+			if last < 1 || hasWriteCall(target.calls[:last]) || target.calls[last] != want || target.posted.(map[string]string)["body"] != "FYI @snapcrafters/reviewers" {
+				t.Fatalf("calls = %v, body = %v", target.calls, target.posted)
 			}
 		})
+	}
+}
+
+func TestNotifyFailsOnMissingPageOrWriteError(t *testing.T) {
+	dashboard, request := notifyFixture()
+	target := &notificationTarget{state: "open", createdAt: request.OccurredAt.Add(-48 * time.Hour), comments: make([]map[string]any, 100)}
+	_, err := executeFixture(t, dashboard, request, target)
+
+	page := targetCall{method: "GET", path: "repos/snapcrafters/example/issues/7/comments?per_page=100&page=2"}
+	if !errors.Is(err, io.ErrUnexpectedEOF) || !slices.Contains(target.calls, page) || hasWriteCall(target.calls) {
+		t.Fatalf("incomplete participation scan: %v, %v", target.calls, err)
+	}
+
+	target.comments = nil
+
+	target.postErr = io.ErrClosedPipe
+	if _, err := executeFixture(t, dashboard, request, target); !errors.Is(err, target.postErr) {
+		t.Fatalf("post error = %v", err)
 	}
 }
 

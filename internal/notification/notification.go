@@ -13,8 +13,8 @@ import (
 const authorLogin = "clwsgruk"
 
 // FYIBody formats the mention used when posting and verifying a notification.
-func FYIBody(recipient string) string {
-	return "FYI @" + recipient
+func (c Candidate) FYIBody() string {
+	return "FYI @" + c.recipient()
 }
 
 // Reader provides read-only access to issue and review conversations.
@@ -27,12 +27,10 @@ type Candidate struct {
 	Repository string
 	Number     int
 	Kind       string
-	// RequireOpen rechecks the item's live state immediately before posting.
-	RequireOpen bool
 }
 
-// Recipient selects the account or team to mention on the candidate.
-func (c Candidate) Recipient() string {
+// recipient selects the account or team to mention on the candidate.
+func (c Candidate) recipient() string {
 	owner, _, _ := strings.Cut(c.Repository, "/")
 	if strings.EqualFold(owner, "snapcrafters") {
 		return "snapcrafters/reviewers"
@@ -53,7 +51,7 @@ func ObservedFYI(ctx context.Context, github Reader, candidate Candidate, after 
 		}
 
 		for _, item := range comments {
-			if strings.EqualFold(item.User.Login, authorLogin) && item.Body == FYIBody(candidate.Recipient()) && !item.CreatedAt.IsZero() && !item.CreatedAt.Before(after.Truncate(time.Second)) {
+			if strings.EqualFold(item.User.Login, authorLogin) && item.Body == candidate.FYIBody() && !item.CreatedAt.IsZero() && !item.CreatedAt.Before(after.Truncate(time.Second)) {
 				return len(comments), true, nil
 			}
 		}

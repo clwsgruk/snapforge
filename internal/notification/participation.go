@@ -20,8 +20,8 @@ var (
 
 // Eligible checks the cooldown, prior recipient mentions and participation by
 // the operator or posting account. A read failure cannot establish eligibility.
-func Eligible(ctx context.Context, github Reader, candidate Candidate, login string, now time.Time) (bool, error) {
-	if github == nil || login == "" || candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
+func Eligible(ctx context.Context, github Reader, candidate Candidate, now time.Time) (bool, error) {
+	if github == nil || candidate.Repository == "" || candidate.Number <= 0 || candidate.Kind != "issue" && candidate.Kind != "pull-request" {
 		return false, ErrInvalidCandidate
 	}
 
@@ -37,6 +37,7 @@ func Eligible(ctx context.Context, github Reader, candidate Candidate, login str
 		return false, nil
 	}
 
+	login := candidate.recipient()
 	if item.includes(login) || item.includes(operation.OperatorActor) || item.includes(authorLogin) {
 		return false, nil
 	}
@@ -55,14 +56,7 @@ func Eligible(ctx context.Context, github Reader, candidate Candidate, login str
 		}
 	}
 
-	if candidate.RequireOpen {
-		open, err := stillOpen(ctx, github, candidate, endpoint)
-		if err != nil || !open {
-			return false, err
-		}
-	}
-
-	return true, nil
+	return stillOpen(ctx, github, candidate, endpoint)
 }
 
 func commentsInclude(ctx context.Context, github Reader, endpoint, login string) (bool, error) {

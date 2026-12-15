@@ -129,3 +129,16 @@ func TestParticipationScan(t *testing.T) {
 		})
 	}
 }
+
+func TestParticipationBoundCannotProveAbsence(t *testing.T) {
+	pages := 0
+
+	matched, err := scanParticipation(t.Context(), "comments", func(string) (int, bool, error) {
+		pages++
+
+		return 100, false, nil
+	})
+	if matched || pages != 100 || !errors.Is(err, ErrPageLimit) {
+		t.Fatalf("matched = %t, pages = %d, error = %v", matched, pages, err)
+	}
+}

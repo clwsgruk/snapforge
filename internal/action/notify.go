@@ -16,21 +16,21 @@ func notify(ctx context.Context, github GitHub, request Request, action databran
 	}
 
 	candidate := notification.Candidate{
-		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind, RequireOpen: true,
+		Repository: action.Repository, Number: action.Effect.IssueNumber, Kind: action.Effect.IssueKind,
 	}
 
-	notifier, err := newNotifier(github, candidate.Recipient())
-	if err != nil {
-		return operation.Envelope{}, fmt.Errorf("create FYI notifier: %w", err)
-	}
-
-	posted, err := notifier.postFYI(ctx, candidate)
+	eligible, err := notification.Eligible(ctx, github, candidate, request.OccurredAt)
 	if err != nil {
 		return operation.Envelope{}, fmt.Errorf("apply guarded FYI: %w", err)
 	}
 
-	if !posted {
+	if !eligible {
 		return result(request, operation.OutcomePolicyRefused, "FYI skipped after checking the open conversation, cooldown and operator participation", false), nil
+	}
+
+	endpoint := fmt.Sprintf("repos/%s/issues/%d/comments", candidate.Repository, candidate.Number)
+	if err := github.Do(ctx, "POST", endpoint, map[string]string{"body": candidate.FYIBody()}); err != nil {
+		return operation.Envelope{}, fmt.Errorf("write FYI comment: %w", err)
 	}
 
 	return withReceipt(request, operation.OutcomeCompleted, "FYI comment posted after cooldown and participation checks", commentReceipt(action)), nil
