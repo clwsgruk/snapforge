@@ -10,47 +10,50 @@ import (
 	"hegel.dev/go/hegel"
 )
 
-func TestGitHubOutputValueCannotInjectAnotherOutput(t *testing.T) {
+func TestGitHubOutputsAppendSortedLiteralValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "outputs")
 	hegel.Test(t, func(ht *hegel.T) {
-		value := hegel.Draw(ht, hegel.Text().MaxSize(100))
-		path := filepath.Join(t.TempDir(), "outputs")
-
-		err := AppendGitHubOutputs(path, map[string]string{"value": value})
-		if strings.ContainsAny(value, "\r\n\x00") {
-			if !errors.Is(err, errGitHubOutput) {
-				ht.Fatalf("append multiline or invalid output: %v", err)
-			}
-
-			return
+		value := hegel.Draw(ht, hegel.Text().MaxSize(100).ExcludeCharacters("\r\n\x00"))
+		if err := os.WriteFile(path, []byte("prior=yes\n"), 0o600); err != nil {
+			ht.Fatal(err)
 		}
 
-		if err != nil {
-			ht.Fatalf("append GitHub output: %v", err)
+		if err := AppendGitHubOutputs(path, map[string]string{"z-1": "x=%25%0A\t", "_a": value}); err != nil {
+			ht.Fatal(err)
 		}
 
 		data, err := os.ReadFile(path)
-		if err != nil || string(data) != "value="+value+"\n" {
-			ht.Fatalf("read GitHub outputs: %q, %v", data, err)
+		if err != nil || string(data) != "prior=yes\n_a="+value+"\nz-1=x=%25%0A\t\n" {
+			ht.Fatalf("outputs = %q, %v", data, err)
 		}
-	})
+	}, hegel.WithTestCases(1000))
 }
 
-func TestGitHubOutputPreservesLiteralPercentEscapes(t *testing.T) {
+func TestInvalidOutputLeavesFileUnchanged(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "outputs")
 
-	err := AppendGitHubOutputs(path, map[string]string{"z": "x=%25%0A", "a": "first"})
-	if err != nil {
-		t.Fatalf("write Actions report: %v", err)
+	const prior = "prior=yes\n"
+	if err := os.WriteFile(path, []byte(prior), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(path)
-	if err != nil || string(data) != "a=first\nz=x=%25%0A\n" {
-		t.Fatalf("GitHub outputs = %q, %v", data, err)
-	}
+	hegel.Test(t, func(ht *hegel.T) {
+		value := hegel.Draw(ht, hegel.Text().MaxSize(100).ExcludeCharacters("\r\n\x00"))
 
-	if err := AppendGitHubOutputs(path, map[string]string{"bad\n=output": "x"}); !errors.Is(err, errGitHubOutput) {
-		t.Fatalf("append invalid output key: %v", err)
-	}
+		key := hegel.Draw(ht, hegel.SampledFrom([]string{"", "0a", "-a", "a:", "a=", "a\n", "valid"}))
+		if key == "valid" {
+			value += hegel.Draw(ht, hegel.SampledFrom([]string{"\r", "\n", "\x00"})) + "extra=1"
+		}
+
+		entries := map[string]string{"ok": "one", key: value, "z": "two"}
+		if err := AppendGitHubOutputs(path, entries); !errors.Is(err, errGitHubOutput) {
+			ht.Fatalf("accepted %q=%q: %v", key, value, err)
+		}
+
+		if data, err := os.ReadFile(path); err != nil || string(data) != prior {
+			ht.Fatalf("changed outputs %q, %v", data, err)
+		}
+	}, hegel.WithTestCases(1000))
 }
 
 var errPhaseFailed = errors.New("phase failed")
