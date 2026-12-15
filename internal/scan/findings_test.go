@@ -53,3 +53,17 @@ func TestFindingIdentityIsStableAcrossObservationReferences(t *testing.T) {
 		}
 	})
 }
+
+func TestDuplicateFailureIdentityCannotBorrowAnotherAttemptsEvidence(t *testing.T) {
+	for _, attempt := range []int{0, 2} {
+		observed := map[string]any{"failed_runs": []any{
+			map[string]any{"id": 1, "run_attempt": 1, "workflow_kind": "release", "head_sha": "abc"},
+			map[string]any{"id": 1, "run_attempt": attempt, "workflow_kind": "release", "head_sha": "abc"},
+		}}
+
+		findings, runs, err := extractFindings("owner/project", "scan:test", observed, time.Unix(1, 0))
+		if err == nil || len(findings) != 0 || len(runs) != 0 {
+			t.Fatalf("attempt %d: ambiguous findings %v, runs %v, error %v", attempt, findings, runs, err)
+		}
+	}
+}

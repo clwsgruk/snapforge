@@ -3,6 +3,7 @@ package scan
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	"github.com/clwsgruk/snapforge/internal/observation"
 )
+
+var errDuplicateFailure = errors.New("multiple failed attempts share one finding identity")
 
 // failedRun keeps private acquisition details alongside the run that produced
 // them. Only the embedded WorkflowRun is part of a published observation.
@@ -63,7 +66,12 @@ func decodeFindings(repository string, observed map[string]any, runs map[string]
 		}
 
 		run.Repository = repository
+
 		fingerprint := "failed-run:" + run.WorkflowKind + ":" + run.HeadSHA
+		if _, duplicate := runs[fingerprint]; duplicate {
+			return nil, errDuplicateFailure
+		}
+
 		runs[fingerprint] = run
 		findings = append(findings, observation.Finding{
 			Kind:        "failed-run",
