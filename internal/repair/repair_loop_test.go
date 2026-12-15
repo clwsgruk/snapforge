@@ -7,12 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/clwsgruk/snapforge/internal/checkout"
 
 	"hegel.dev/go/hegel"
 
@@ -59,10 +60,8 @@ func (f *fakeRepairAgent) Remediate(ctx context.Context, input Input) (Result, e
 	}
 
 	for _, args := range [][]string{{"add", "--intent-to-add", "--all"}, {"diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", f.baseSHA, "--"}} {
-		command := exec.CommandContext(ctx, "git", args...)
-		command.Dir = f.workspace
+		command := checkout.Command(ctx, f.workspace, args...)
 
-		command.Env = agent.GitEnvironment()
 		if args[0] == "add" {
 			if output, err := command.CombinedOutput(); err != nil {
 				return Result{}, fmt.Errorf("stage fake candidate: %w: %s", err, output)
@@ -107,10 +106,8 @@ func (f *fakeRepairValidators) Validate(ctx context.Context, input validation.In
 		return nil, errAgentFilesInValidation
 	}
 
-	git := exec.CommandContext(ctx, "git", "describe", "--tags", "HEAD")
-	git.Dir = input.Workspace
+	git := checkout.Command(ctx, input.Workspace, "describe", "--tags", "HEAD")
 
-	git.Env = agent.GitEnvironment()
 	if output, err := git.CombinedOutput(); err != nil || strings.TrimSpace(string(output)) != "v1.0.0" {
 		return nil, fmt.Errorf("candidate Git version ancestry missing: %q, %w", output, err)
 	}
@@ -198,9 +195,7 @@ func newRepairFixture(t *testing.T) (LoopRequest, *fakeRepairAgent, *fakeRepairV
 
 func runRepairGit(t *testing.T, workspace string, arguments ...string) string {
 	t.Helper()
-	command := exec.CommandContext(t.Context(), "git", arguments...)
-	command.Dir = workspace
-	command.Env = agent.GitEnvironment()
+	command := checkout.Command(t.Context(), workspace, arguments...)
 
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -254,19 +249,30 @@ func TestRepairFeedbackProducesBoundCorrectedBinaryCandidate(t *testing.T) {
 		t.Fatal("candidate patch is not the corrected binary-capable patch")
 	}
 
-	tree, changed, err := candidateTreeAndPaths(t.Context(), agentRunner.workspace, request.BaseSHA, second.PreviousPatchPath, "")
-	if err != nil || tree == candidate.TreeSHA || len(changed) != 1 {
-		t.Fatalf("previous rejected patch does not have its own one-path tree: tree=%q paths=%v err=%v", tree, changed, err)
+	workspace := agentRunner.workspace
+	runRepairGit(t, workspace, "add", "--all")
+	expectedTree := strings.TrimSpace(runRepairGit(t, workspace, "write-tree"))
+
+	// Apply each complete patch to the original base using ordinary Git commands.
+	runRepairGit(t, workspace, "reset", "--hard", request.BaseSHA)
+	runRepairGit(t, workspace, "apply", "--index", second.PreviousPatchPath)
+
+	if paths := runRepairGit(t, workspace, "diff", "--cached", "--name-only"); paths != "fix.txt\n" {
+		t.Fatalf("rejected paths: %q", paths)
 	}
 
 	finalPatch := filepath.Join(t.TempDir(), "candidate.patch")
 	if err := os.WriteFile(finalPatch, patchData, 0o600); err != nil {
-		t.Fatalf("write final patch: %v", err)
+		t.Fatal(err)
 	}
 
-	tree, changed, err = candidateTreeAndPaths(t.Context(), agentRunner.workspace, request.BaseSHA, finalPatch, "")
-	if err != nil || tree != candidate.TreeSHA || len(changed) != 2 {
-		t.Fatalf("final patch does not reproduce tree %q and two paths: tree=%q paths=%v err=%v", candidate.TreeSHA, tree, changed, err)
+	runRepairGit(t, workspace, "reset", "--hard", request.BaseSHA)
+	runRepairGit(t, workspace, "apply", "--index", finalPatch)
+	tree := strings.TrimSpace(runRepairGit(t, workspace, "write-tree"))
+
+	paths := runRepairGit(t, workspace, "diff", "--cached", "--name-only")
+	if tree != candidate.TreeSHA || tree != expectedTree || paths != "blob.bin\nfix.txt\n" {
+		t.Fatalf("candidate tree %s paths %q, want %s", tree, paths, expectedTree)
 	}
 
 	for _, validator := range candidate.Validators {

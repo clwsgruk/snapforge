@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/checkout"
 )
 
 var (
@@ -22,7 +23,7 @@ func resolveRepairBase(ctx context.Context, repository string) (string, error) {
 		return "", err
 	}
 
-	output, err := agent.RunGit(ctx, "", "ls-remote", url, "HEAD")
+	output, err := checkout.Run(ctx, "", "ls-remote", url, "HEAD")
 	if err != nil {
 		return "", fmt.Errorf("resolve target default-branch base: %w", err)
 	}
@@ -49,11 +50,11 @@ func prepareRepairCheckout(ctx context.Context, repository, baseSHA, workspace s
 		return err
 	}
 
-	if _, err := agent.RunGit(ctx, "", "clone", "--filter=blob:none", "--no-checkout", "--", url, workspace); err != nil {
+	if _, err := checkout.Run(ctx, "", "clone", "--filter=blob:none", "--no-checkout", "--", url, workspace); err != nil {
 		return fmt.Errorf("clone repair target: %w", err)
 	}
 
-	if _, err := agent.RunGit(ctx, workspace, "checkout", "--detach", baseSHA); err != nil {
+	if _, err := checkout.Run(ctx, workspace, "checkout", "--detach", baseSHA); err != nil {
 		return fmt.Errorf("check out repair base: %w", err)
 	}
 

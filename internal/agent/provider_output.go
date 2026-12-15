@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/clwsgruk/snapforge/internal/checkout"
 )
 
 var errUnreadableProviderKey = errors.New("could not verify agent output against the private OpenRouter credential")
@@ -58,7 +60,7 @@ func providerCredential(path string) ([]byte, error) {
 }
 
 func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []byte) error {
-	paths := workspaceGitCommand(ctx, workspace, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	paths := checkout.Command(ctx, workspace, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 
 	files, err := paths.Output()
 	if err != nil {
@@ -74,7 +76,7 @@ func checkWorkspaceForKey(ctx context.Context, workspace, keyPath string, key []
 		return err
 	}
 
-	scan := workspaceGitCommand(ctx, workspace, "grep", "--untracked", "--text", "--quiet", "--fixed-strings", "-f", keyPath, "--")
+	scan := checkout.Command(ctx, workspace, "grep", "--untracked", "--text", "--quiet", "--fixed-strings", "-f", keyPath, "--")
 
 	err = scan.Run()
 	if err == nil {

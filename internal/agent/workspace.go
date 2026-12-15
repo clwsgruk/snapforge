@@ -6,11 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/clwsgruk/snapforge/internal/checkout"
 )
 
 var (
@@ -48,8 +49,7 @@ func ValidateRepository(ctx context.Context, workspace, repository string) error
 		return validateWorkspaceErr
 	}
 
-	command := exec.CommandContext(ctx, "git", "config", "--file", filepath.Join(workspace, ".git/config"), "--no-includes", "--get", "remote.origin.url")
-	command.Env = GitEnvironment()
+	command := checkout.Command(ctx, "", "config", "--file", filepath.Join(workspace, ".git/config"), "--no-includes", "--get", "remote.origin.url")
 
 	value, err := command.Output()
 	if err != nil || string(value) != expected+"\n" {
@@ -84,8 +84,7 @@ func ValidateWorkspace(ctx context.Context, workspace string) error {
 		}
 	}
 
-	command := exec.CommandContext(ctx, "git", "config", "--file", filepath.Join(metadata, "config"), "--no-includes", "--null", "--list")
-	command.Env = GitEnvironment()
+	command := checkout.Command(ctx, "", "config", "--file", filepath.Join(metadata, "config"), "--no-includes", "--null", "--list")
 
 	output, err := command.Output()
 	if err != nil {
@@ -159,22 +158,6 @@ func safeGitSetting(key, value string) bool {
 	}
 
 	return false
-}
-
-// GitEnvironment returns the host environment for maintenance checkout commands.
-// It removes inherited Git overrides, disables global/system configuration and
-// replacement objects, forbids interactive credentials, and permits only HTTPS
-// transport. Callers must separately validate local repository configuration.
-// This environment is for host Git processes, never agent containers.
-func GitEnvironment() []string {
-	environment := make([]string, 0, len(os.Environ())+3)
-	for _, value := range os.Environ() {
-		if !strings.HasPrefix(value, "GIT_") {
-			environment = append(environment, value)
-		}
-	}
-
-	return append(environment, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0", "GIT_NO_REPLACE_OBJECTS=1", "GIT_ALLOW_PROTOCOL=https")
 }
 
 func metadataSnapshot(workspace string) ([32]byte, error) {

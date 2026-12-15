@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/checkout"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -95,7 +96,7 @@ func (d Docker) Run(ctx context.Context, input RunInput) (Result, error) {
 		return Result{}, err
 	}
 
-	head, err := workspaceGitCommand(runContext, workspace, "rev-parse", "HEAD").Output()
+	head, err := checkout.Command(runContext, workspace, "rev-parse", "HEAD").Output()
 	if err != nil || strings.TrimSpace(string(head)) != input.Task.BaseSHA {
 		return Result{}, errCheckoutBaseMismatch
 	}
@@ -247,7 +248,7 @@ func collectAgentOutput(ctx context.Context, input RunInput, workspace, outputDi
 		return Result{}, errChangedGitMetadata
 	}
 
-	head, err := workspaceGitCommand(ctx, workspace, "rev-parse", "HEAD").Output()
+	head, err := checkout.Command(ctx, workspace, "rev-parse", "HEAD").Output()
 	if err != nil || strings.TrimSpace(string(head)) != task.BaseSHA {
 		return Result{}, errChangedBaseCommit
 	}
@@ -312,15 +313,6 @@ func dockerEnvironment() []string {
 	}
 
 	return environment
-}
-
-func workspaceGitCommand(ctx context.Context, workspace string, arguments ...string) *exec.Cmd {
-	arguments = append([]string{"-c", "safe.directory=" + workspace, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.attributesFile=/dev/null"}, arguments...)
-	command := exec.CommandContext(ctx, "git", arguments...)
-	command.Dir = workspace
-	command.Env = GitEnvironment()
-
-	return command
 }
 
 func directoryContains(root, path string) bool {

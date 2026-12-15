@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/checkout"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -118,16 +118,16 @@ func (r LXDRunner) Validate(ctx context.Context, input Input) ([]Result, error) 
 }
 
 func validateTreeAndPatch(ctx context.Context, input Input) (string, error) {
-	head, err := agent.RunGit(ctx, input.Workspace, "rev-parse", "HEAD")
+	head, err := checkout.Run(ctx, input.Workspace, "rev-parse", "HEAD")
 	if err != nil || strings.TrimSpace(head) != input.BaseSHA {
 		return "", errors.Join(ctx.Err(), ErrInvalidGuestReport)
 	}
 
-	if _, err := agent.RunGit(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
+	if _, err := checkout.Run(ctx, input.Workspace, "diff", "--quiet", "--no-ext-diff", "--no-textconv", "--"); err != nil {
 		return "", errors.Join(ctx.Err(), ErrInvalidGuestReport)
 	}
 
-	output, err := agent.RunGit(ctx, input.Workspace, "write-tree")
+	output, err := checkout.Run(ctx, input.Workspace, "write-tree")
 
 	tree := strings.TrimSpace(output)
 	if err != nil || !validationTreeSHA.MatchString(tree) || input.TreeSHA != "" && input.TreeSHA != tree {

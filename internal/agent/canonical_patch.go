@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/clwsgruk/snapforge/internal/checkout"
 )
 
 // canonicalPatch derives a host-owned patch from the verified checkout. An
 // unchanged checkout has no patch; provider-nominated paths are never used.
 func canonicalPatch(ctx context.Context, workspace, baseSHA, outputDirectory string) (string, error) {
-	intent := workspaceGitCommand(ctx, workspace, "add", "--intent-to-add", "--all")
+	intent := checkout.Command(ctx, workspace, "add", "--intent-to-add", "--all")
 
 	err := intent.Run()
 	if err != nil {
@@ -25,7 +27,7 @@ func canonicalPatch(ctx context.Context, workspace, baseSHA, outputDirectory str
 		return "", fmt.Errorf("create canonical agent patch: %w", err)
 	}
 
-	diff := workspaceGitCommand(ctx, workspace, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", baseSHA, "--")
+	diff := checkout.Command(ctx, workspace, "diff", "--no-ext-diff", "--no-textconv", "--binary", "--full-index", baseSHA, "--")
 	diff.Stdout, diff.Stderr = patch, patch
 	diffErr := diff.Run()
 

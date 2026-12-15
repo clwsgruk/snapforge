@@ -2,40 +2,10 @@ package agent
 
 import (
 	"errors"
-	"strings"
 	"testing"
+
+	"github.com/clwsgruk/snapforge/internal/checkout"
 )
-
-func TestGitEnvironmentRemovesInheritedOverrides(t *testing.T) {
-	t.Setenv("GIT_SSH_COMMAND", "untrusted-command")
-	t.Setenv("GIT_CONFIG_GLOBAL", "/untrusted/config")
-	t.Setenv("GIT_ALLOW_PROTOCOL", "file:ext")
-	t.Setenv("SNAPFORGE_TEST_PRESERVED", "present")
-
-	values := map[string]string{}
-
-	for _, entry := range GitEnvironment() {
-		key, value, _ := strings.Cut(entry, "=")
-		values[key] = value
-	}
-
-	if _, exists := values["GIT_SSH_COMMAND"]; exists {
-		t.Fatal("GitEnvironment retained an executable inherited override")
-	}
-
-	for key, expected := range map[string]string{
-		"GIT_CONFIG_NOSYSTEM":      "1",
-		"GIT_CONFIG_GLOBAL":        "/dev/null",
-		"GIT_TERMINAL_PROMPT":      "0",
-		"GIT_NO_REPLACE_OBJECTS":   "1",
-		"GIT_ALLOW_PROTOCOL":       "https",
-		"SNAPFORGE_TEST_PRESERVED": "present",
-	} {
-		if actual := values[key]; actual != expected {
-			t.Fatalf("GitEnvironment %s=%q; want=%q", key, actual, expected)
-		}
-	}
-}
 
 func TestValidateRepositoryRejectsUnsafeConfigValuesAndWrongOrigin(t *testing.T) {
 	for _, test := range []struct {
@@ -60,7 +30,7 @@ func TestValidateRepositoryRejectsUnsafeConfigValuesAndWrongOrigin(t *testing.T)
 		t.Run(test.name, func(t *testing.T) {
 			workspace, _ := testCheckout(t)
 
-			combinedOutputOutput, combinedOutputErr := workspaceGitCommand(t.Context(), workspace, "config", test.key, test.value).CombinedOutput()
+			combinedOutputOutput, combinedOutputErr := checkout.Command(t.Context(), workspace, "config", test.key, test.value).CombinedOutput()
 			if combinedOutputErr != nil {
 				t.Fatalf("set unsafe fixture configuration: %v: %s", combinedOutputErr, combinedOutputOutput)
 			}
@@ -81,7 +51,7 @@ func TestValidateRepositoryAcceptsBoundPartialClone(t *testing.T) {
 		"branch.main.remote":               "origin",
 		"branch.main.merge":                "refs/heads/main",
 	} {
-		combinedOutputOutput, combinedOutputErr := workspaceGitCommand(t.Context(), workspace, "config", key, value).CombinedOutput()
+		combinedOutputOutput, combinedOutputErr := checkout.Command(t.Context(), workspace, "config", key, value).CombinedOutput()
 		if combinedOutputErr != nil {
 			t.Fatalf("set partial-clone fixture configuration: %v: %s", combinedOutputErr, combinedOutputOutput)
 		}
@@ -92,7 +62,7 @@ func TestValidateRepositoryAcceptsBoundPartialClone(t *testing.T) {
 		t.Fatalf("ValidateRepository rejected a bound partial clone: %v", validateRepositoryErr)
 	}
 
-	combinedOutputOutput2, combinedOutputErr2 := workspaceGitCommand(t.Context(), workspace, "config", "--add", "remote.origin.url", "https://github.com/example/project.git").CombinedOutput()
+	combinedOutputOutput2, combinedOutputErr2 := checkout.Command(t.Context(), workspace, "config", "--add", "remote.origin.url", "https://github.com/example/project.git").CombinedOutput()
 	if combinedOutputErr2 != nil {
 		t.Fatalf("add duplicate origin configuration: %v: %s", combinedOutputErr2, combinedOutputOutput2)
 	}

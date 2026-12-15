@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/clwsgruk/snapforge/internal/checkout"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -18,18 +19,18 @@ func testCheckout(t *testing.T) (string, string) {
 
 	workspace := t.TempDir()
 	for _, args := range [][]string{{"init", "--quiet"}, {"-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "fixture"}} {
-		combinedOutputOutput, combinedOutputErr := workspaceGitCommand(t.Context(), workspace, args...).CombinedOutput()
+		combinedOutputOutput, combinedOutputErr := checkout.Command(t.Context(), workspace, args...).CombinedOutput()
 		if combinedOutputErr != nil {
 			t.Fatalf("prepare fixture checkout: %v: %s", combinedOutputErr, combinedOutputOutput)
 		}
 	}
 
-	combinedOutputOutput2, combinedOutputErr2 := workspaceGitCommand(t.Context(), workspace, "remote", "add", "origin", "https://github.com/example/project.git").CombinedOutput()
+	combinedOutputOutput2, combinedOutputErr2 := checkout.Command(t.Context(), workspace, "remote", "add", "origin", "https://github.com/example/project.git").CombinedOutput()
 	if combinedOutputErr2 != nil {
 		t.Fatalf("bind fixture repository origin: %v: %s", combinedOutputErr2, combinedOutputOutput2)
 	}
 
-	sha, err := workspaceGitCommand(t.Context(), workspace, "rev-parse", "HEAD").Output()
+	sha, err := checkout.Command(t.Context(), workspace, "rev-parse", "HEAD").Output()
 	if err != nil {
 		t.Fatalf("read fixture HEAD: %v", err)
 	}
@@ -155,7 +156,7 @@ func TestDockerProtectsHostBoundaries(t *testing.T) {
 			if test.wantPatch {
 				clean, _ := testCheckout(t)
 
-				patchOutput, patchErr := workspaceGitCommand(t.Context(), clean, "apply", result.PatchPath).CombinedOutput()
+				patchOutput, patchErr := checkout.Command(t.Context(), clean, "apply", result.PatchPath).CombinedOutput()
 				if patchErr != nil {
 					t.Fatalf("apply canonical patch: %v: %s", patchErr, patchOutput)
 				}
@@ -271,7 +272,7 @@ func TestWorkspaceRejectsExecutableConfigurationBeforeHostGit(t *testing.T) {
 	workspace, _ := testCheckout(t)
 	marker := filepath.Join(t.TempDir(), "executed")
 
-	combinedOutputOutput, combinedOutputErr := workspaceGitCommand(t.Context(), workspace, "config", "core.fsmonitor", "touch "+marker).CombinedOutput()
+	combinedOutputOutput, combinedOutputErr := checkout.Command(t.Context(), workspace, "config", "core.fsmonitor", "touch "+marker).CombinedOutput()
 	if combinedOutputErr != nil {
 		t.Fatalf("seed malicious Git configuration: %v: %s", combinedOutputErr, combinedOutputOutput)
 	}
@@ -281,7 +282,7 @@ func TestWorkspaceRejectsExecutableConfigurationBeforeHostGit(t *testing.T) {
 		t.Fatal("ValidateWorkspace accepted executable fsmonitor configuration")
 	}
 
-	combinedOutputOutput2, combinedOutputErr2 := workspaceGitCommand(t.Context(), workspace, "add", "--intent-to-add", "--all").CombinedOutput()
+	combinedOutputOutput2, combinedOutputErr2 := checkout.Command(t.Context(), workspace, "add", "--intent-to-add", "--all").CombinedOutput()
 	if combinedOutputErr2 != nil {
 		t.Fatalf("run host Git with explicit helper disablement: %v: %s", combinedOutputErr2, combinedOutputOutput2)
 	}

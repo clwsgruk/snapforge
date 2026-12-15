@@ -5,11 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"github.com/clwsgruk/snapforge/internal/agent"
+	"github.com/clwsgruk/snapforge/internal/checkout"
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
@@ -58,45 +57,14 @@ func removeCandidateWorktree(workspace string) {
 }
 
 // candidateTreeAndPaths applies the host-derived patch at the recorded base.
-// A nonempty destination receives the complete candidate in a fresh Git
-// checkout with clean configuration, pinned ancestry and no remote.
-func candidateTreeAndPaths(ctx context.Context, workspace, baseSHA, patchPath, destination string) (string, []string, error) {
-	temporary, err := os.MkdirTemp(filepath.Dir(patchPath), ".candidate-index-")
-	if err != nil {
+// The fresh checkout has clean configuration, pinned ancestry and no remote.
+func candidateTreeAndPaths(ctx context.Context, source, baseSHA, patchPath, workspace string) (string, []string, error) {
+	if err := cloneCandidateHistory(ctx, source, workspace, baseSHA); err != nil {
 		return "", nil, err
 	}
-	defer func() { _ = os.RemoveAll(temporary) }() // The verified tree is already stored in Git objects.
 
-	if destination != "" {
-		if err := cloneCandidateHistory(ctx, workspace, destination, baseSHA); err != nil {
-			return "", nil, err
-		}
-
-		workspace = destination
-	}
-
-	environment := agent.GitEnvironment()
-	if destination == "" {
-		environment = append(environment, "GIT_INDEX_FILE="+filepath.Join(temporary, "index"))
-	}
-
-	run := func(arguments ...string) (string, error) {
-		arguments = append([]string{
-			"-c", "safe.directory=" + workspace,
-			"-c", "core.hooksPath=/dev/null",
-			"-c", "core.fsmonitor=false",
-			"-c", "core.attributesFile=/dev/null",
-		}, arguments...)
-		command := exec.CommandContext(ctx, "git", arguments...)
-		command.Dir = workspace
-		command.Env = environment
-
-		output, err := command.CombinedOutput()
-		if err != nil {
-			return "", fmt.Errorf("git %s: %w: %s", arguments[len(arguments)-1], err, output)
-		}
-
-		return string(output), nil
+	run := func(command string, args ...string) (string, error) {
+		return checkout.Run(ctx, workspace, command, args...)
 	}
 
 	if _, err := run("read-tree", baseSHA); err != nil {
@@ -136,29 +104,24 @@ func candidateTreeAndPaths(ctx context.Context, workspace, baseSHA, patchPath, d
 		return "", nil, errNoRepositoryChanges
 	}
 
-	if destination != "" {
-		if _, err := run("checkout-index", "--all"); err != nil {
-			return "", nil, fmt.Errorf("materialize candidate for validation: %w", err)
-		}
+	if _, err := run("checkout-index", "--all"); err != nil {
+		return "", nil, fmt.Errorf("materialize candidate for validation: %w", err)
 	}
 
 	return tree, changed, nil
 }
 
 func cloneCandidateHistory(ctx context.Context, source, destination, baseSHA string) error {
-	clone := exec.CommandContext(ctx, "git", "clone", "--local", "--no-hardlinks", "--no-checkout",
+	clone := checkout.Command(ctx, "", "clone", "--local", "--no-hardlinks", "--no-checkout",
 		"--config", "core.hooksPath=/dev/null", "--config", "core.fsmonitor=false", "--", source, destination)
 
-	clone.Env = append(agent.GitEnvironment(), "GIT_ALLOW_PROTOCOL=file")
+	clone.Env = append(clone.Env, "GIT_ALLOW_PROTOCOL=file")
 	if output, err := clone.CombinedOutput(); err != nil {
 		return fmt.Errorf("copy pinned Git ancestry: %w: %s", err, output)
 	}
 
 	for _, args := range [][]string{{"remote", "remove", "origin"}, {"update-ref", "--no-deref", "HEAD", baseSHA}} {
-		command := exec.CommandContext(ctx, "git", args...)
-		command.Dir = destination
-
-		command.Env = agent.GitEnvironment()
+		command := checkout.Command(ctx, destination, args...)
 		if output, err := command.CombinedOutput(); err != nil {
 			return fmt.Errorf("seal candidate Git configuration: %w: %s", err, output)
 		}

@@ -8,16 +8,6 @@ import (
 	"testing"
 )
 
-func TestWorkspaceGitCommandTrustsOnlyJobDirectory(t *testing.T) {
-	workspace := t.TempDir()
-	command := workspaceGitCommand(t.Context(), workspace, "status", "--porcelain")
-
-	wantConfig := "safe.directory=" + workspace
-	if command.Dir != workspace || !slices.Contains(command.Args, wantConfig) {
-		t.Fatalf("workspace Git command directory = %q, arguments = %q; want directory %q and %q", command.Dir, command.Args, workspace, wantConfig)
-	}
-}
-
 func TestDockerDoesNotExposeActionsCredentialsOrRunnerFiles(t *testing.T) {
 	installFakeDocker(t)
 	t.Setenv("SNAPFORGE_TEST_MODE", "no-change")
