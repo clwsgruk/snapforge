@@ -31,31 +31,97 @@ func answerStream(t testing.TB, answer string) string {
 	return string(wire) + "\n"
 }
 
-func TestClassificationAnswerUsesPromptedSchema(t *testing.T) {
+func TestClassificationAnswerValidAndOneInvalidField(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		summary := hegel.Draw(ht, hegel.Text())
-		missing := hegel.Draw(ht, hegel.SampledFrom([]string{"", "status", "summary", "evidence", "confidence", "disposition"}))
-		disposition := hegel.Draw(ht, hegel.SampledFrom([]string{"transient", "non-transient", "unknown", "blocked", "invented"}))
-		confidence := hegel.Draw(ht, hegel.Integers(-1, 101))
+		summary := "α" + hegel.Draw(ht, hegel.Text().MaxSize(100))
 		value := map[string]any{
-			"status": "completed", "summary": summary, "disposition": disposition,
-			"evidence": []string{summary}, "confidence": float64(confidence) / 100,
+			"status": "completed", "summary": summary, "evidence": []string{summary},
+			"disposition": hegel.Draw(ht, hegel.SampledFrom([]string{"transient", "non-transient", "blocked", "unknown"})),
+			"confidence":  float64(hegel.Draw(ht, hegel.Integers(0, 1000))) / 1000,
 		}
-		delete(value, missing)
 
 		wire, err := json.Marshal(value)
 		if err != nil {
 			ht.Fatal(err)
 		}
+		// The final message can arrive in multiple UTF-8 text parts separated by usage.
+		runes := []rune(string(wire))
+		cut := hegel.Draw(ht, hegel.Integers(0, len(runes)))
+		events := `{"type":"text","part":{"messageID":"old","text":"discard me"}}` + "\n" +
+			answerStream(t, string(runes[:cut])) + `{"type":"step_finish","part":{"tokens":{"input":7}}}` + "\n" + answerStream(t, string(runes[cut:]))
 
-		_, valid := operation.CheckAnswer("classify", wire, nil)
-
-		result, diagnostic, code := ClassificationAnswer(strings.NewReader(answerStream(t, string(wire))), operation.ResultContract, nil)
-		if valid && (code != 0 || !bytes.Equal(result, wire) || diagnostic.Reason != "") ||
-			!valid && (code != 69 || result != nil || diagnostic.Reason == "") {
-			ht.Fatalf("schema-valid %v: code %d, result %s, diagnostic %+v", valid, code, result, diagnostic)
+		result, diagnostic, code := ClassificationAnswer(strings.NewReader(events), operation.ResultContract, nil)
+		if code != 0 || !bytes.Equal(result, wire) || diagnostic != (operation.ClassificationRejection{}) {
+			ht.Fatalf("split at rune %d: code %d, result %s, diagnostic %+v", cut, code, result, diagnostic)
 		}
-	})
+
+		field := hegel.Draw(ht, hegel.SampledFrom([]string{"status", "summary", "evidence", "disposition", "confidence"}))
+
+		want := operation.ClassificationRejection{Field: field, Reason: "missing-field"}
+		if hegel.Draw(ht, hegel.Booleans()) {
+			want.Reason = "invalid-value"
+
+			value[field] = map[string]any{"status": "done", "summary": "", "disposition": "invented", "confidence": 1.01, "evidence": []string{""}}[field]
+			if field == "evidence" {
+				want.Field = "evidence-item"
+			}
+		} else {
+			delete(value, field)
+		}
+
+		invalid, err := json.Marshal(value)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		result, diagnostic, code = ClassificationAnswer(strings.NewReader(answerStream(t, string(invalid))), operation.ResultContract, nil)
+		if code != 69 || result != nil || diagnostic != want {
+			ht.Fatalf("mutant %s: code %d diagnostic %+v, want %+v", invalid, code, diagnostic, want)
+		}
+	}, hegel.WithTestCases(1000))
+}
+
+func TestClassificationAnswerResetsAfterToolOrNewStep(t *testing.T) {
+	valid := answerStream(t, fmt.Sprintf(completeVerdict, "1"))
+	for _, suffix := range []string{
+		`{"type":"tool_use","part":{}}`, `{"type":"step_start","part":{"messageID":"new"}}`,
+		`{"type":"step_start","part":{}}`, `{"type":"step_finish","part":{"reason":"tool-calls"}}`,
+	} {
+		result, diagnostic, code := ClassificationAnswer(strings.NewReader(valid+suffix), operation.ResultContract, nil)
+		if code != 67 || result != nil || diagnostic.Reason != "missing-answer" {
+			t.Fatalf("%s kept stale answer: %d %+v", suffix, code, diagnostic)
+		}
+	}
+}
+
+func TestClassificationAnswerCredentialBetweenParts(t *testing.T) {
+	const key = "synthetic-key"
+	for cut := 1; cut < len(key); cut++ {
+		events := answerStream(t, key[:cut]) + answerStream(t, key[cut:])
+
+		result, diagnostic, code := ClassificationAnswer(strings.NewReader(events), operation.ResultContract, []byte(key))
+		if code != 71 || result != nil || diagnostic != (operation.ClassificationRejection{Reason: "credential"}) {
+			t.Fatalf("credential split at %d: %d %+v", cut, code, diagnostic)
+		}
+	}
+}
+
+func TestClassificationAnswerCountsDecodedUTF8Bytes(t *testing.T) {
+	start, end, _ := strings.Cut(fmt.Sprintf(completeVerdict, "1"), "done")
+	for _, size := range []int{65535, 65536, 65537} {
+		padding := size - len(start) - len(end)
+		summary := strings.Repeat("é", padding/2) + strings.Repeat("a", padding%2)
+		events := answerStream(t, start) + answerStream(t, summary+end)
+
+		result, diagnostic, code := ClassificationAnswer(strings.NewReader(events), operation.ResultContract, nil)
+		if size <= 65536 {
+			if code != 0 || string(result) != start+summary+end {
+				t.Fatalf("%d-byte answer: %d %+v", size, code, diagnostic)
+			}
+		} else if code != 65 || result != nil || diagnostic.Reason != "too-large" {
+			t.Fatalf("oversized answer: %d %+v", code, diagnostic)
+		}
+	}
 }
 
 func TestClassificationAnswerKeepsPrivateSchemaValidResult(t *testing.T) {

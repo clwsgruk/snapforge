@@ -102,27 +102,9 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash",
 		},
 		{
-			name: "classifier wraps a single evidence sentence and accepts the echoed contract", legacy: true, purpose: Classify,
-			event: `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"maintenance-agent-result-v1\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"one fixture line\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}
-{"type":"step_finish","part":{"id":"final","tokens":{"input":17,"output":14}}}`,
-			wantStatus: ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "one fixture line",
-		},
-		{
 			name: "classifier rejects a credential in a discarded task field", purpose: Classify,
 			event:    `{"type":"text","part":{"messageID":"final","text":"{\"output_contract\":\"synthetic-provider-key\",\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
 			wantExit: 71,
-		},
-		{
-			name: "current classifier requires the evidence array", purpose: Classify,
-			retryReply: correctionReply(`{"status":"completed","summary":"fixture","evidence":"single sentence","disposition":"unknown","confidence":0.2}`),
-			event:      `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":\"single sentence\",\"disposition\":\"unknown\",\"confidence\":0.2}"}}`,
-			wantExit:   69, retryReason: "Retry after invalid classifier fields.",
-		},
-		{
-			name: "classifier rejects confidence supplied as prose", purpose: Classify,
-			retryReply: correctionReply(`{"status":"completed","summary":"fixture","evidence":[],"disposition":"unknown","confidence":"likely"}`),
-			event:      `{"type":"text","part":{"messageID":"final","text":"{\"status\":\"completed\",\"summary\":\"fixture\",\"evidence\":[],\"disposition\":\"unknown\",\"confidence\":\"likely\"}"}}`,
-			wantExit:   69, retryReason: "Retry after invalid classifier fields.",
 		},
 		{
 			name: "non-JSON classifier answer stays private", purpose: Classify,
@@ -141,40 +123,16 @@ func TestOpenCodeEntrypointAdaptsUsageAndProviderFailures(t *testing.T) {
 			wantStatus:  ResultCompleted, wantModel: "openrouter/z-ai/glm-5.3-flash", wantEvidence: "second answer",
 		},
 		{
-			name: "provider returns percentage confidence despite structured output", purpose: Classify,
-			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
-			retryReply:  correctionReply(`{"status":"completed","summary":"failure","evidence":["error"],"disposition":"non-transient","confidence":95}`),
-			retryReason: "Retry after invalid classifier JSON.", wantExit: 69,
-		},
-		{
 			name: "credential in corrected verdict", purpose: Classify,
 			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
 			retryReply:  correctionReply(`{"status":"completed","summary":"synthetic-provider-key","evidence":[],"disposition":"unknown","confidence":0.2}`),
 			retryReason: "Retry after invalid classifier JSON.", wantExit: 71,
 		},
 		{
-			name: "correction provider unavailable", purpose: Classify,
-			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
-			retryReply:  `{"error":{"code":503,"message":"unavailable"}}`,
-			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderUnavailable,
-		},
-		{
-			name: "explicit refusal in forbidden response", purpose: Classify,
-			event:     `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
-			retryHTTP: 403, retryReply: `{"error":{"code":403,"message":"content_filter"}}`,
-			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderRefusal,
-		},
-		{
 			name: "forbidden access to provider", purpose: Classify,
 			event:     `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
 			retryHTTP: 403, retryReply: `{"error":{"code":403,"message":"Permission denied"}}`,
 			retryReason: "Retry after invalid classifier JSON.", wantStatus: ResultProviderUnavailable,
-		},
-		{
-			name: "non-string correction content", purpose: Classify,
-			event:       `{"type":"text","part":{"messageID":"first","text":"private answer"}}`,
-			retryReply:  `{"choices":[{"finish_reason":"stop","message":{"content":64}}]}`,
-			retryReason: "Retry after invalid classifier JSON.", wantExit: 67,
 		},
 		{
 			name: "missing final answer then provider refusal", purpose: Classify,

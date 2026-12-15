@@ -10,7 +10,25 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/go-json-experiment/json/jsontext"
 )
+
+func checkCorrectionEvents(t *testing.T, got, want string) {
+	t.Helper()
+	// Object member order is immaterial. Preserve event order and reject duplicate keys.
+	canonical := func(events string) string {
+		array := jsontext.Value("[" + strings.ReplaceAll(strings.TrimSuffix(events, "\n"), "\n", ",") + "]")
+		if err := array.Canonicalize(); err != nil {
+			t.Fatal(err)
+		}
+
+		return string(array)
+	}
+	if canonical(got) != canonical(want) {
+		t.Fatalf("private events = %q, want %q", got, want)
+	}
+}
 
 func TestCorrectionProviderErrorsAndUsage(t *testing.T) {
 	const withUsage = `,"usage":{"prompt_tokens":7,"completion_tokens":6,"cost":0.02,"id":"private ID"}`
@@ -50,9 +68,7 @@ func TestCorrectionProviderErrorsAndUsage(t *testing.T) {
 				want += `{"part":{"cost":0.02,"id":"snapforge-correction-usage","messageID":"correction","tokens":{"input":7,"output":6}},"type":"step_finish"}` + "\n"
 			}
 
-			if events.String() != want {
-				t.Fatalf("normalized private events = %q, want %q", events.String(), want)
-			}
+			checkCorrectionEvents(t, events.String(), want)
 		})
 	}
 }
@@ -67,9 +83,7 @@ func TestCorrectionBoundsUsageWithoutDroppingAnswer(t *testing.T) {
 
 	want := `{"part":{"messageID":"correction","text":"answer"},"type":"text"}` + "\n" +
 		`{"part":{"id":"snapforge-correction-usage","messageID":"correction","tokens":{}},"type":"step_finish"}` + "\n"
-	if events.String() != want {
-		t.Fatalf("private events = %q, want %q", events.String(), want)
-	}
+	checkCorrectionEvents(t, events.String(), want)
 }
 
 func TestCorrectionNeverFollowsRedirects(t *testing.T) {

@@ -14,6 +14,19 @@ import (
 	"hegel.dev/go/hegel"
 )
 
+const answerTestKey = "synthetic-provider-key"
+
+func classificationTextEvent(t *testing.T, id, text string) string {
+	t.Helper()
+
+	data, err := json.Marshal(map[string]any{"type": "text", "part": map[string]string{"messageID": id, "text": text}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(data) + "\n"
+}
+
 const validClassifierAnswer = `{"status":"completed","summary":"done","evidence":[],"disposition":"unknown","confidence":0.2}`
 
 // Exercise the real decoder, the same private sidecars as the entrypoint and the
