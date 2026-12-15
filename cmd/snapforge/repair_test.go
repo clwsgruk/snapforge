@@ -2,13 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
-
-	"hegel.dev/go/hegel"
 
 	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -26,43 +25,74 @@ func testRepairCommandRequest() repair.Request {
 	}
 }
 
+func TestInlineRepairRun(t *testing.T) {
+	const repo = "owner/controller"
+	t.Setenv("GITHUB_REPOSITORY", repo)
+	t.Setenv("GITHUB_RUN_ID", "42")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "2")
+
+	for _, workflow := range []string{"decision.yml", operation.MonitorWorkflow} {
+		t.Setenv("GITHUB_WORKFLOW_REF", repo+"/.github/workflows/"+workflow+"@refs/heads/main")
+
+		want := operation.Run{Repository: repo, Workflow: workflow, ID: 42, Attempt: 2}
+		if got, err := inlineRepairRun(); err != nil || got != want {
+			t.Fatalf("inline repair = %+v, %v", got, err)
+		}
+	}
+
+	for _, ref := range []string{"", repo + "/.github/workflows/decision.yml@refs/heads/other", "other/controller/.github/workflows/decision.yml@refs/heads/main", repo + "/.github/workflows/repair.yml@refs/heads/main"} {
+		t.Setenv("GITHUB_WORKFLOW_REF", ref)
+
+		if _, err := inlineRepairRun(); !errors.Is(err, repair.ErrInvalidReservation) {
+			t.Fatalf("ref %q: %v", ref, err)
+		}
+	}
+
+	t.Setenv("GITHUB_WORKFLOW_REF", repo+"/.github/workflows/decision.yml@refs/heads/main")
+	t.Setenv("GITHUB_RUN_ATTEMPT", "bad")
+
+	if _, err := inlineRepairRun(); err == nil {
+		t.Fatal("accepted malformed attempt")
+	}
+}
+
 func TestRepairNormalizeAccountsForMalformedWorkerOutput(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		directory := t.TempDir()
+	dir := t.TempDir()
+	request := testRepairCommandRequest()
+	request.Run.Attempt = 2
 
-		requestData, err := json.Marshal(testRepairCommandRequest())
-		if err != nil {
-			ht.Fatalf("marshal request: %v", err)
-		}
+	data, err := json.Marshal(request)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		requestPath := filepath.Join(directory, "request.json")
-		inputPath := filepath.Join(directory, "raw.json")
-		outputPath := filepath.Join(directory, "envelope.json")
+	if err := workerprocess.WriteFile(filepath.Join(dir, "private", "repair-request.json"), data); err != nil {
+		t.Fatal(err)
+	}
 
-		if err := os.WriteFile(requestPath, requestData, 0o600); err != nil {
-			ht.Fatalf("write request: %v", err)
-		}
+	if err := workerprocess.WriteFile(filepath.Join(dir, "private", "envelope-raw.json"), []byte(`{"outcome":`)); err != nil {
+		t.Fatal(err)
+	}
 
-		if err := os.WriteFile(inputPath, []byte(hegel.Draw(ht, hegel.Text().MaxSize(2000))), 0o600); err != nil {
-			ht.Fatalf("write malformed worker output: %v", err)
-		}
+	outputs := filepath.Join(dir, "outputs")
+	if err := executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "normalize", "--work-dir", dir, "--github-output", outputs, "--step-outcome=failure"); err != nil {
+		t.Fatal(err)
+	}
 
-		err = executeWorkerCommand(t, testWorkerDependencies(nil, nil), "repair", "normalize",
-			"--request="+requestPath, "--input="+inputPath, "--result-dir="+directory, "--step-outcome=failure")
-		if err != nil {
-			ht.Fatalf("normalize malformed repair: %v", err)
-		}
+	data, err = os.ReadFile(filepath.Join(dir, "result", "envelope.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		data, err := os.ReadFile(outputPath)
-		if err != nil {
-			ht.Fatalf("read normalized repair: %v", err)
-		}
+	event, err := operation.Decode(data)
+	if err != nil || event.Outcome != operation.OutcomeWorkerError || event.Status != operation.StatusFailed || event.Run == nil || *event.Run != request.Run {
+		t.Fatalf("normalized error = %+v, %v", event, err)
+	}
 
-		envelope, err := operation.Decode(data)
-		if err != nil || envelope.Outcome != operation.OutcomeWorkerError || envelope.Status != operation.StatusFailed {
-			ht.Fatalf("unexpected normalized envelope: %#v, %v", envelope, err)
-		}
-	}, hegel.WithTestCases(30))
+	want := "event-id=" + event.EventID + "\noutcome=worker-error\npayload-digest=" + operation.PayloadDigest(data) + "\nrun-attempt=2\n"
+	if got, err := os.ReadFile(outputs); err != nil || string(got) != want {
+		t.Fatalf("handoff %q, %v", got, err)
+	}
 }
 
 func TestRepairCommandPhasesShareWorkDirectory(t *testing.T) {
