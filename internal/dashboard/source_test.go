@@ -270,7 +270,7 @@ func TestViewJSONArrays(t *testing.T) {
 				ht.Fatalf("unexpected entry for %s: %s", id, data)
 			}
 		}
-	})
+	}, hegel.WithTestCases(1000))
 }
 
 func TestViewControls(t *testing.T) {
@@ -278,34 +278,36 @@ func TestViewControls(t *testing.T) {
 
 	hegel.Test(t, func(ht *hegel.T) {
 		trusted := hegel.Draw(ht, hegel.Booleans())
+		subject := hegel.Draw(ht, hegel.FromRegex(`action-[a-z0-9]{1,32}`, true))
+		binding := operation.PayloadDigest(hegel.Draw(ht, hegel.Binary(0, 64)))
+		expected := []databranch.Control{
+			{Action: "approve", SubjectID: subject, BindingHash: binding, Enabled: hegel.Draw(ht, hegel.Booleans())},
+			{Action: "reject", SubjectID: subject, BindingHash: binding, Enabled: hegel.Draw(ht, hegel.Booleans())},
+			{Action: "scan-now", Enabled: true},
+		}
+		controls := []databranch.Control{{Action: "cancel", Enabled: true}}
 
-		controls := []databranch.Control{{Action: "cancel", Enabled: true}, {Action: "approve", SubjectID: "proposal", BindingHash: "a", Enabled: hegel.Draw(ht, hegel.Booleans())}, {Action: "reject", SubjectID: "proposal", BindingHash: "a", Enabled: hegel.Draw(ht, hegel.Booleans())}}
+		controls = append(controls, expected[:2]...)
 		if hegel.Draw(ht, hegel.Booleans()) {
-			controls = append(controls, databranch.Control{Action: "scan-now", Enabled: hegel.Draw(ht, hegel.Booleans())})
+			expected[2].Enabled = hegel.Draw(ht, hegel.Booleans())
+			controls = append(controls, expected[2])
 		}
 
 		original := slices.Clone(controls)
 
 		view := source.view(databranch.Revision{Dashboard: databranch.Dashboard{AllowedControls: controls}, Trusted: trusted})
-		if !slices.Equal(original, controls) || view.MutationsEnabled != trusted || len(view.AllowedControls) != 3 {
+		if !slices.Equal(original, controls) || view.MutationsEnabled != trusted || len(view.AllowedControls) != len(expected) {
 			ht.Fatalf("mutated snapshot or wrong controls: %+v", view.AllowedControls)
 		}
 
-		for _, action := range []string{"approve", "reject", "scan-now"} {
-			idx := slices.IndexFunc(original, func(c databranch.Control) bool { return c.Action == action })
-
-			want := databranch.Control{Action: action, Enabled: true}
-			if idx >= 0 {
-				want = original[idx]
-			}
-
+		for _, want := range expected {
 			if !slices.ContainsFunc(view.AllowedControls, func(c databranch.Control) bool {
 				return c.Action == want.Action && c.SubjectID == want.SubjectID && c.BindingHash == want.BindingHash && c.Enabled == (trusted && want.Enabled)
 			}) {
 				ht.Fatalf("trusted=%t, missing control %+v in %+v", trusted, want, view.AllowedControls)
 			}
 		}
-	})
+	}, hegel.WithTestCases(1000))
 }
 
 func staticClient(t *testing.T, serverURL string) ClientProvider {
