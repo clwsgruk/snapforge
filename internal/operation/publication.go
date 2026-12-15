@@ -89,6 +89,11 @@ type PublicEvidenceRef struct {
 	Digest    string `json:"digest"`
 }
 
+// MatchesPayload checks both the exact byte count and digest of a published file.
+func (r PublicEvidenceRef) MatchesPayload(data []byte) bool {
+	return len(data) == r.Size && PayloadDigest(data) == r.Digest
+}
+
 // MemberPath returns the upload path of this public evidence file.
 func (r PublicEvidenceRef) MemberPath() string { return "public/" + r.Name }
 

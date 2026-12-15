@@ -15,18 +15,14 @@ import (
 // ErrNoSnapshot reports that the first successful snapshot has not loaded.
 var ErrNoSnapshot = errors.New("no data-branch dashboard snapshot is available")
 
+// ReadClient reads pinned snapshots and size-limited evidence.
+type ReadClient interface {
+	databranch.Client
+	RawContentsBounded(context.Context, string, string, string, int64) ([]byte, error)
+}
+
 // ClientProvider returns a client with a fresh installation token for one poll.
-type ClientProvider interface {
-	Client(context.Context) (databranch.Client, error)
-}
-
-// ClientProviderFunc adapts a function to ClientProvider.
-type ClientProviderFunc func(context.Context) (databranch.Client, error)
-
-// Client calls f.
-func (f ClientProviderFunc) Client(ctx context.Context) (databranch.Client, error) {
-	return f(ctx)
-}
+type ClientProvider func(context.Context) (ReadClient, error)
 
 // SourceOptions configures one repository's data-branch reader.
 type SourceOptions struct {
@@ -44,10 +40,11 @@ type Source struct {
 	reader  databranch.Reader
 	now     func() time.Time
 
+	poll       sync.Mutex
 	mu         sync.Mutex
 	cached     *databranch.Revision
-	stale      bool
 	fetchError string
+	stale      bool
 }
 
 // NewSource constructs an empty data-branch snapshot cache.
@@ -70,79 +67,70 @@ func (s *Source) Current(ctx context.Context) (View, error) {
 	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
 	defer cancel()
 
+	s.poll.Lock()
+	defer s.poll.Unlock()
+
+	revision, err := s.refresh(ctx)
 	s.mu.Lock()
-	defer s.mu.Unlock()
 
-	view, err := s.refresh(ctx)
+	s.stale = err != nil
 	if err == nil {
-		s.stale = false
+		s.cached = revision
 		s.fetchError = ""
-
-		return view, nil
+	} else {
+		s.fetchError = operation.Diagnostic(err.Error())
 	}
+	s.mu.Unlock()
 
-	diagnostic := operation.Diagnostic(err.Error())
-	s.stale = s.cached != nil
-
-	s.fetchError = diagnostic
-	if s.cached == nil {
-		return View{FetchError: diagnostic, MutationsEnabled: false}, fmt.Errorf("%w: %s", ErrNoSnapshot, diagnostic)
-	}
-
-	view = s.view(*s.cached)
-	view.Stale = true
-	view.FetchError = diagnostic
-	view.MutationsEnabled = false
-
-	return view, nil
+	return s.snapshot(true)
 }
 
-// Cached returns the current in-memory state without contacting GitHub. Health
-// checks use it so monitoring the process cannot amplify API requests.
-func (s *Source) Cached() (View, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// Cached returns read-only health without waiting for the current GitHub poll.
+func (s *Source) Cached() (View, error) { return s.snapshot(false) }
 
-	if s.cached == nil {
-		diagnostic := s.fetchError
+func (s *Source) snapshot(current bool) (View, error) {
+	s.mu.Lock()
+	cached, diagnostic, stale := s.cached, s.fetchError, s.stale
+	s.mu.Unlock()
+
+	if cached == nil {
 		if diagnostic == "" {
 			diagnostic = "snapshot has not been fetched"
 		}
 
-		return View{FetchError: diagnostic, MutationsEnabled: false}, ErrNoSnapshot
+		return View{FetchError: diagnostic}, fmt.Errorf("%w: %s", ErrNoSnapshot, diagnostic)
 	}
 
-	view := s.view(*s.cached)
-	view.Stale = s.stale
-	view.FetchError = s.fetchError
-	view.MutationsEnabled = false
+	view := s.view(*cached)
+	view.Stale = stale
+	view.FetchError = diagnostic
+	view.MutationsEnabled = current && view.Trusted && !view.Stale
 
 	return view, nil
 }
 
-func (s *Source) refresh(ctx context.Context) (View, error) {
-	client, err := s.clients.Client(ctx)
+// Only the active poll replaces the cached revision. Published revisions are immutable.
+func (s *Source) refresh(ctx context.Context) (*databranch.Revision, error) {
+	client, err := s.clients(ctx)
 	if err != nil {
-		return View{}, fmt.Errorf("create GitHub read client: %w", err)
+		return nil, fmt.Errorf("create GitHub read client: %w", err)
 	}
 
 	sha, err := s.reader.Resolve(ctx, client)
 	if err != nil {
-		return View{}, err
+		return nil, err
 	}
 
 	if s.cached != nil && s.cached.SHA == sha {
-		return s.view(*s.cached), nil
+		return s.cached, nil
 	}
 
 	revision, err := s.reader.ReadPinned(ctx, client, sha)
 	if err != nil {
-		return View{}, err
+		return nil, err
 	}
 
-	s.cached = &revision
-
-	return s.view(revision), nil
+	return &revision, nil
 }
 
 // Historical reads a publisher-verified dashboard at sha without replacing the current head.
@@ -150,7 +138,7 @@ func (s *Source) Historical(ctx context.Context, sha string) (View, error) {
 	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
 	defer cancel()
 
-	client, err := s.clients.Client(ctx)
+	client, err := s.clients(ctx)
 	if err != nil {
 		return View{}, err
 	}

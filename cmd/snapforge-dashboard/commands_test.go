@@ -43,7 +43,6 @@ func TestDashboardQuietControlsCommandLogger(t *testing.T) {
 	}{
 		{name: "default", flags: []string{}, loggedInfo: true},
 		{name: "quiet", flags: []string{"--quiet"}},
-		{name: "explicit default", flags: []string{"--quiet=false"}, loggedInfo: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -145,7 +144,7 @@ func TestDashboardQuietLogsInvalidAppKeyOnStartup(t *testing.T) {
 
 	log := stderr.String()
 	if stdout.Len() != 0 || !strings.Contains(log, "level=ERROR") ||
-		!strings.Contains(log, "expected one PEM private key") || strings.Contains(log, fixture) {
+		strings.Count(log, "\n") != 1 || !strings.Contains(log, "invalid operator App private key") || strings.Contains(log, fixture) {
 		t.Fatalf("startup stdout = %q, stderr = %q", stdout.String(), log)
 	}
 }

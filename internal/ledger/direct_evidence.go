@@ -56,7 +56,7 @@ func readSupplementalEvidence(file *zip.File, ref operation.PublicEvidenceRef) (
 		return nil, err
 	}
 
-	if len(data) != ref.Size || operation.PayloadDigest(data) != ref.Digest {
+	if !ref.MatchesPayload(data) {
 		return nil, fmt.Errorf("%w: public evidence bytes differ from the manifest", ErrArtifactBinding)
 	}
 

@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
 )
 
@@ -47,9 +46,9 @@ func runWithAuth(ctx context.Context, cfg Config, auth operatorAuth, options run
 		logger = slog.New(slog.DiscardHandler)
 	}
 
-	source := NewSource(ClientProviderFunc(func(ctx context.Context) (databranch.Client, error) {
+	source := NewSource(func(ctx context.Context) (ReadClient, error) {
 		return auth.Client(ctx)
-	}), SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
+	}, SourceOptions{Repository: cfg.Repository, StateRef: cfg.StateRef, SnapshotPath: cfg.SnapshotPath})
 
 	if _, err := source.Current(ctx); err != nil {
 		// A verified service still starts without its first snapshot so the UI can

@@ -8,7 +8,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
 	gh "github.com/clwsgruk/snapforge/internal/github"
+	"github.com/clwsgruk/snapforge/internal/observation"
 	"github.com/clwsgruk/snapforge/internal/operation"
 	"hegel.dev/go/hegel"
 )
@@ -222,140 +224,101 @@ func TestSourceReportsInitialFetchFailureWithoutInventingCache(t *testing.T) {
 	}
 }
 
-func TestViewNormalisesEverySliceAndGatesControlsOnTrust(t *testing.T) {
-	fixture, err := os.ReadFile("../../fixtures/snapshot/dashboard.json")
-	if err != nil {
-		t.Fatalf("read dashboard fixture: %v", err)
-	}
-
-	base, err := databranch.DecodeDashboard(fixture)
-	if err != nil {
-		t.Fatalf("decode dashboard fixture: %v", err)
-	}
+func TestViewJSONArrays(t *testing.T) {
+	source := NewSource(nil, SourceOptions{})
 
 	hegel.Test(t, func(ht *hegel.T) {
-		dashboard := base
-		dashboard.Observations.FailedRuns = list(base.Observations.FailedRuns)
-		dashboard.Observations.InProgressRuns = list(base.Observations.InProgressRuns)
-		dashboard.Operations = list(base.Operations)
-		dashboard.Classifications = list(base.Classifications)
+		ids := hegel.Draw(ht, hegel.Lists(hegel.Integers(1, 10000)).MaxSize(10))
+		dashboard := databranch.Dashboard{LastScan: &databranch.Scan{}}
+		want := []string{}
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Findings = nil
+		for _, id := range ids {
+			name := strconv.Itoa(id)
+			want = append(want, name)
+			dashboard.Operations = append(dashboard.Operations, databranch.Operation{ID: name, Attempts: []databranch.Attempt{{Iteration: 1}}})
+			dashboard.Classifications = append(dashboard.Classifications, observation.Classification{FindingID: name})
 		}
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.PendingActions = nil
+		data, err := json.Marshal(source.view(databranch.Revision{Dashboard: dashboard}))
+		if err != nil {
+			ht.Fatal(err)
 		}
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Coverage = nil
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(data, &fields); err != nil {
+			ht.Fatal(err)
 		}
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Classifications = nil
-		}
-
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.AllowedControls = nil
-		}
-
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Audit = nil
-		}
-
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.Observations.Repositories = nil
-			dashboard.Observations.FailedRuns = nil
-			dashboard.Observations.InProgressRuns = nil
-			dashboard.Observations.DisabledWorkflows = nil
-			dashboard.Observations.WorkflowFilenameDrift = nil
-			dashboard.Observations.PullRequests = nil
-			dashboard.Observations.TestingIssues = nil
-			dashboard.Observations.ConfigErrors = nil
-		}
-
-		for index := range dashboard.Operations {
-			if hegel.Draw(ht, hegel.Booleans()) {
-				dashboard.Operations[index].Phases = nil
-				dashboard.Operations[index].Attempts = nil
-				dashboard.Operations[index].Receipts = nil
-				dashboard.Operations[index].Evidence = nil
+		for key := range strings.FieldsSeq("repositories failed_runs in_progress_runs disabled_workflows workflow_filename_drift pull_requests testing_issues config_errors coverage findings classification_history operations pending_actions allowed_controls audit requested_reruns") {
+			if !strings.HasPrefix(string(fields[key]), "[") {
+				ht.Fatalf("expected %s array, got %s", key, fields[key])
 			}
 		}
 
-		encoded, err := dashboard.Encode()
-		if err != nil {
-			ht.Fatalf("encode generated dashboard: %v", err)
+		var view View
+		if err := json.Unmarshal(data, &view); err != nil {
+			ht.Fatal(err)
 		}
 
-		decoded, err := databranch.DecodeDashboard(encoded)
-		if err != nil {
-			ht.Fatalf("decode generated dashboard: %v", err)
+		if len(view.Operations) != len(want) || len(view.ClassificationHistory) != len(want) {
+			ht.Fatal("projection lost entries")
 		}
 
-		source := NewSource(nil, SourceOptions{Now: func() time.Time { return base.GeneratedAt }})
-		trusted := hegel.Draw(ht, hegel.Booleans())
-		view := source.view(databranch.Revision{Dashboard: decoded, Trusted: trusted})
-		assertNonNilSlices(ht, reflect.ValueOf(view), "view")
-
-		if view.MutationsEnabled != trusted {
-			ht.Fatalf("mutations enabled = %t, trusted = %t", view.MutationsEnabled, trusted)
-		}
-
-		for index, control := range view.AllowedControls {
-			enabled := trusted
-			if index < len(decoded.AllowedControls) {
-				enabled = trusted && decoded.AllowedControls[index].Enabled
-			}
-
-			if control.Enabled != enabled {
-				ht.Fatalf("control %+v enabled = %t, want %t", control, control.Enabled, enabled)
+		for i, id := range want {
+			op, c := view.Operations[i], view.ClassificationHistory[i]
+			if op.ID != id || c.FindingID != id || op.Phases == nil || c.Evidence == nil {
+				ht.Fatalf("unexpected entry for %s: %s", id, data)
 			}
 		}
 	})
 }
 
-func assertNonNilSlices(ht *hegel.T, value reflect.Value, path string) {
-	if value.Kind() == reflect.Pointer {
-		if value.IsNil() {
-			return
+func TestViewControls(t *testing.T) {
+	source := NewSource(nil, SourceOptions{})
+
+	hegel.Test(t, func(ht *hegel.T) {
+		trusted := hegel.Draw(ht, hegel.Booleans())
+
+		controls := []databranch.Control{{Action: "cancel", Enabled: true}, {Action: "approve", SubjectID: "proposal", BindingHash: "a", Enabled: hegel.Draw(ht, hegel.Booleans())}, {Action: "reject", SubjectID: "proposal", BindingHash: "a", Enabled: hegel.Draw(ht, hegel.Booleans())}}
+		if hegel.Draw(ht, hegel.Booleans()) {
+			controls = append(controls, databranch.Control{Action: "scan-now", Enabled: hegel.Draw(ht, hegel.Booleans())})
 		}
 
-		value = value.Elem()
-	}
+		original := slices.Clone(controls)
 
-	switch value.Kind() {
-	case reflect.Slice:
-		if value.IsNil() {
-			ht.Fatalf("%s is a nil slice", path)
+		view := source.view(databranch.Revision{Dashboard: databranch.Dashboard{AllowedControls: controls}, Trusted: trusted})
+		if !slices.Equal(original, controls) || view.MutationsEnabled != trusted || len(view.AllowedControls) != 3 {
+			ht.Fatalf("mutated snapshot or wrong controls: %+v", view.AllowedControls)
 		}
 
-		for index := range value.Len() {
-			assertNonNilSlices(ht, value.Index(index), path+"[]")
-		}
-	case reflect.Struct:
-		for index := range value.NumField() {
-			if value.Type().Field(index).PkgPath != "" {
-				continue
+		for _, action := range []string{"approve", "reject", "scan-now"} {
+			idx := slices.IndexFunc(original, func(c databranch.Control) bool { return c.Action == action })
+
+			want := databranch.Control{Action: action, Enabled: true}
+			if idx >= 0 {
+				want = original[idx]
 			}
 
-			assertNonNilSlices(ht, value.Field(index), path+"."+value.Type().Field(index).Name)
+			if !slices.ContainsFunc(view.AllowedControls, func(c databranch.Control) bool {
+				return c.Action == want.Action && c.SubjectID == want.SubjectID && c.BindingHash == want.BindingHash && c.Enabled == (trusted && want.Enabled)
+			}) {
+				ht.Fatalf("trusted=%t, missing control %+v in %+v", trusted, want, view.AllowedControls)
+			}
 		}
-	}
+	})
 }
 
 func staticClient(t *testing.T, serverURL string) ClientProvider {
 	t.Helper()
 
-	return ClientProviderFunc(func(_ context.Context) (databranch.Client, error) {
+	return func(_ context.Context) (ReadClient, error) {
 		target, err := url.Parse(serverURL)
 		if err != nil {
 			return nil, err
 		}
 
 		return gh.NewWithToken(gh.Options{AuthToken: "test-installation-token", Transport: rewriteTransport{target: target}})
-	})
+	}
 }
 
 type rewriteTransport struct{ target *url.URL }
@@ -498,5 +461,36 @@ func TestHistoricalDashboardDoesNotAuthorizeActionsOrReplaceHead(t *testing.T) {
 
 	if _, err := source.Historical(t.Context(), "refs/heads/data"); err == nil {
 		t.Fatal("mutable revision served")
+	}
+}
+
+func TestHealthDoesNotWaitForPoll(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	source := NewSource(func(context.Context) (ReadClient, error) {
+		close(started)
+		<-release
+
+		return nil, context.Canceled
+	}, SourceOptions{})
+	source.cached = &databranch.Revision{SHA: firstSHA, Trusted: true}
+
+	done := make(chan struct{})
+	go func() { defer close(done); _, _ = source.Current(t.Context()) }()
+
+	<-started
+
+	defer func() { close(release); <-done }()
+
+	health := make(chan View, 1)
+
+	go func() { v, _ := source.Cached(); health <- v }()
+
+	select {
+	case v := <-health:
+		if v.DataSHA != firstSHA || v.MutationsEnabled {
+			t.Fatalf("cached snapshot = %+v", v)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("health blocked behind GitHub")
 	}
 }

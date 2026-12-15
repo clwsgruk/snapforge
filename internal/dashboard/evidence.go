@@ -11,7 +11,6 @@ import (
 
 var (
 	errEvidenceMissing = errors.New("the verified snapshot has no matching repair evidence")
-	errEvidenceReader  = errors.New("repair evidence client does not support bounded reads")
 	errEvidenceChanged = errors.New("repair evidence differs from its published digest or size")
 )
 
@@ -24,7 +23,7 @@ func (s *Source) Evidence(ctx context.Context, id, digest, sha string) ([]byte, 
 	ctx, cancel := context.WithTimeout(ctx, databranch.ReadTimeout)
 	defer cancel()
 
-	client, err := s.clients.Client(ctx)
+	client, err := s.clients(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -39,19 +38,12 @@ func (s *Source) Evidence(ctx context.Context, id, digest, sha string) ([]byte, 
 		return nil, err
 	}
 
-	bounded, ok := client.(interface {
-		RawContentsBounded(context.Context, string, string, string, int64) ([]byte, error)
-	})
-	if !ok {
-		return nil, errEvidenceReader
-	}
-
-	data, err := bounded.RawContentsBounded(ctx, s.reader.Repository, databranch.EvidencePath(id, ref.EventID, ref.Member), sha, int64(ref.Ref.Size))
+	data, err := client.RawContentsBounded(ctx, s.reader.Repository, databranch.EvidencePath(id, ref.EventID, ref.Member), sha, int64(ref.Ref.Size))
 	if err != nil {
 		return nil, err
 	}
 
-	if len(data) != ref.Ref.Size || operation.PayloadDigest(data) != digest {
+	if !ref.Ref.MatchesPayload(data) {
 		return nil, errEvidenceChanged
 	}
 
