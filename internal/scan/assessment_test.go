@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"testing"
 	"time"
@@ -61,10 +62,16 @@ func (assessedRepositoryGateway) JobLog(_ context.Context, repository, jobID str
 func assessedRepository(t *testing.T) RepositoryResult {
 	t.Helper()
 
+	return assessedRepositoryWithRules(t, triage.Registry())
+}
+
+func assessedRepositoryWithRules(t *testing.T, rules []triage.Rule) RepositoryResult {
+	t.Helper()
+
 	service := New(assessedRepositoryGateway{})
 	service.now = func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) }
 
-	return service.collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(triage.Registry(), nil),
+	return service.collectRepositoryResult(t.Context(), (Options{}).withDefaults(), triage.New(rules, nil),
 		"snapcrafters/example", "scan:scan-1:snapcrafters/example")
 }
 
@@ -191,6 +198,50 @@ func TestFailedRunRecoverySurvivesScanPublication(t *testing.T) {
 			d := databranch.Dashboard{Observations: databranch.Snapshot{FailedRuns: result.Observation.FailedRuns}, Classifications: result.Classifications}
 			if got := databranch.CurrentRerunBinding(d, result.Findings[0]); (got != nil) != tc.rerun {
 				t.Fatalf("rerun binding %+v for %+v", got, d.Classifications[0])
+			}
+		})
+	}
+}
+
+func TestScanMemberBindsClassificationToObservedFailure(t *testing.T) {
+	repo := assessedRepositoryWithRules(t, nil)
+	for _, tc := range []struct {
+		name   string
+		change func(*observation.Classification, *operation.ClassificationSource)
+		valid  bool
+	}{
+		{"unchanged", func(*observation.Classification, *operation.ClassificationSource) {}, true},
+		{"legacy absent link", func(c *observation.Classification, _ *operation.ClassificationSource) { c.SourceURL = "" }, true},
+		{"finding", func(c *observation.Classification, _ *operation.ClassificationSource) { c.FindingID = "finding-other" }, false},
+		{"repository", func(c *observation.Classification, _ *operation.ClassificationSource) {
+			c.Repository = "snapcrafters/other"
+		}, false},
+		{"confidence", func(c *observation.Classification, _ *operation.ClassificationSource) { c.Confidence = math.NaN() }, false},
+		{"link", func(c *observation.Classification, _ *operation.ClassificationSource) { c.SourceURL += "3" }, false},
+		{"timestamp", func(c *observation.Classification, _ *operation.ClassificationSource) {
+			c.CreatedAt = c.CreatedAt.Add(time.Second)
+		}, false},
+		{"reference", func(_ *observation.Classification, s *operation.ClassificationSource) {
+			s.ObservationRef = "scan:other"
+		}, false},
+		{"attempt", func(_ *observation.Classification, s *operation.ClassificationSource) { s.RunAttempt++ }, false},
+		{"assessment", func(_ *observation.Classification, s *operation.ClassificationSource) {
+			s.AssessmentID = "classification-other"
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			member, err := projectRepository(repo)
+			if err != nil || len(member.ClassificationSources) != 1 || len(member.Classifications) != 1 {
+				t.Fatalf("missing agent source: %+v, %v", member, err)
+			}
+
+			source := member.ClassificationSources[0]
+			tc.change(&member.Classifications[0], &source)
+			member.ClassificationSources = []operation.ClassificationSource{source}
+
+			_, _, err = operation.EncodeScanRepository(member, repo.CollectedAt)
+			if (err == nil) != tc.valid {
+				t.Fatalf("valid = %t, want %t, err = %v", err == nil, tc.valid, err)
 			}
 		})
 	}

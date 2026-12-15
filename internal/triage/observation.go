@@ -3,7 +3,6 @@ package triage
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
@@ -102,47 +101,4 @@ func (s *Service) Assess(ctx context.Context, input AssessmentInput) (Assessment
 // observation, policy revision and classifier.
 func AssessmentID(findingID, observationRef, classifierID string) string {
 	return operation.AssessmentID(findingID, observationRef, PolicyRevision, classifierID)
-}
-
-// ValidFor checks that a decoded assessment is redacted and bound to finding,
-// observation and collection time. It deliberately does not re-run classification.
-func (a Assessment) ValidFor(finding observation.Finding, observationRef string, assessedAt time.Time) bool {
-	classification := a.Classification
-	if finding.ID == "" || finding.Repository == "" || classification.FindingID != finding.ID ||
-		classification.Repository != finding.Repository || classification.ID != AssessmentID(finding.ID, observationRef, classification.ClassifierID) ||
-		(classification.SourceURL != "" && classification.SourceURL != finding.SourceURL) ||
-		classification.ClassifierID == "" || !operation.IsDiagnostic(classification.ClassifierID) ||
-		!operation.IsDiagnostic(classification.Summary) || classification.Evidence == nil ||
-		!classification.CreatedAt.Equal(assessedAt.UTC().Truncate(time.Second)) || a.PolicyRevision != PolicyRevision ||
-		math.IsNaN(classification.Confidence) || math.IsInf(classification.Confidence, 0) ||
-		classification.Confidence < 0 || classification.Confidence > 1 ||
-		classification.Authoritative && (a.AgentRequired || a.ReviewRequired) || !a.Recovery.Valid() {
-		return false
-	}
-
-	switch classification.Disposition {
-	case observation.Transient, observation.NonTransient, observation.Blocked, observation.Unknown:
-	default:
-		return false
-	}
-
-	for _, evidence := range classification.Evidence {
-		if !operation.IsDiagnostic(evidence) {
-			return false
-		}
-	}
-
-	for _, policy := range a.Constraints {
-		if !policy.Valid() {
-			return false
-		}
-	}
-
-	for _, validator := range a.Validation {
-		if validator == "" || !operation.IsDiagnostic(validator) {
-			return false
-		}
-	}
-
-	return true
 }
