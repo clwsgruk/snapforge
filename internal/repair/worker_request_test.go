@@ -95,3 +95,114 @@ func TestThirdRejectionEnvelopeHasNoStagingCandidate(t *testing.T) {
 		}
 	}
 }
+
+func failedForRequest(e operation.Envelope, r Request) bool {
+	return e.Validate() == nil && e.Status == operation.StatusFailed && e.Outcome == operation.OutcomeWorkerError &&
+		e.OperationID == r.OperationID && e.Run != nil && *e.Run == r.Run && e.Subject == r.subject() && e.Kind == operation.KindRepair &&
+		e.RequestID == r.RequestID && e.Lineage == r.Lineage && e.RepairIteration == r.RepairIteration &&
+		e.Staging == nil && len(e.Evidence) == 0 && len(e.RepairAttempts) == 0 && len(e.PublicEvidence) == 0
+}
+
+func TestNormalizeRepairRejectsMalformedAndMisboundResults(t *testing.T) {
+	now := time.Unix(1738300000, 0).UTC()
+
+	hegel.Test(t, func(ht *hegel.T) {
+		request := workerRequestFixture()
+		request.Run.Attempt = hegel.Draw(ht, hegel.Integers(1, 1000))
+		request.OperationID = "op-" + hegel.Draw(ht, hegel.FromRegex(`[a-z0-9]{1,80}`, true))
+
+		e, err := newRepairEnvelope(request, LoopResult{Outcome: operation.OutcomeNoPatch, RepairIteration: 1}, now)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		data, err := json.Marshal(e)
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		if got := normalizeRepairEnvelope(data, request, "", operation.StepSuccess, now); got.Outcome != operation.OutcomeNoPatch {
+			ht.Fatalf("valid result: %+v", got)
+		}
+
+		switch hegel.Draw(ht, hegel.SampledFrom([]string{"bad JSON", "attempt", "run", "operation", "finding", "repository", "iteration"})) {
+		case "bad JSON":
+			data = append(append(data, '!'), hegel.Draw(ht, hegel.Binary(0, 2000))...)
+		case "attempt":
+			request.Run.Attempt++
+		case "run":
+			request.Run.ID++
+		case "operation":
+			request.OperationID += "-other"
+		case "finding":
+			request.Finding.ID += "-other"
+		case "repository":
+			request.Finding.Repository += "-other"
+		case "iteration":
+			request.RepairIteration++
+		}
+
+		if got := normalizeRepairEnvelope(data, request, "", operation.StepSuccess, now); !failedForRequest(got, request) {
+			ht.Fatalf("worker result escaped request binding: %+v", got)
+		}
+	}, hegel.WithTestCases(1000))
+}
+
+func TestNormalizeRepairRequiresMatchingValidatedEvidence(t *testing.T) {
+	f := buildStagedRepairFixture(t)
+
+	staged, _ := f.stageCandidate(t, true)
+	for _, name := range []string{"validated", "legacy", "missing archive", "different archive", "different producer", "different patch", "different usage", "worker staging"} {
+		t.Run(name, func(t *testing.T) {
+			e := f.validation
+			e.Evidence = []operation.EvidenceRef{e.Evidence[0]}
+			e.Evidence[0].Name = repairEvidenceName(candidateEvidenceKind, e.OperationID, *e.Run)
+
+			final := operation.RepairAttemptSummary{
+				Iteration: 1, Outcome: operation.RepairAttemptOutcome(operation.OutcomeValidated), StartedAt: e.OccurredAt, CompletedAt: e.OccurredAt,
+				Agent: f.candidate.Agent, PatchDigest: f.candidate.PatchDigest,
+			}
+			for _, v := range f.candidate.Validators {
+				final.Validators = append(final.Validators, operation.RepairValidatorSummary{Name: v.ValidatorID, Status: "passed"})
+			}
+
+			e.RepairAttempts = []operation.RepairAttemptSummary{final}
+			path := f.archive
+
+			switch name {
+			case "legacy":
+				e.RepairAttempts = nil
+			case "missing archive":
+				path += "-missing"
+			case "different archive":
+				e.Evidence[0].Digest = operation.PayloadDigest(nil)
+			case "different producer":
+				e.Evidence[0].Name += "-other"
+			case "different patch":
+				e.RepairAttempts[0].PatchDigest = operation.PayloadDigest(nil)
+			case "different usage":
+				e.RepairAttempts[0].Agent.InputTokens++
+			case "worker staging":
+				e = staged
+			}
+
+			request := workerRequestFixture()
+			request.OperationID, request.Run, request.Finding.ID = e.OperationID, *e.Run, e.Subject.FindingID
+			request.Classification.FindingID = e.Subject.FindingID
+
+			raw, err := operation.Encode(e)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			got := normalizeRepairEnvelope(raw, request, path, operation.StepSuccess, f.now)
+			if name == "legacy" || name == "validated" {
+				if got.Outcome != operation.OutcomeValidated || len(got.RepairAttempts) != len(e.RepairAttempts) {
+					t.Fatalf("valid candidate: %+v", got)
+				}
+			} else if !failedForRequest(got, request) {
+				t.Fatalf("invalid candidate: %+v", got)
+			}
+		})
+	}
+}

@@ -144,6 +144,10 @@ func writeResultEnvelope(directory, githubOutput string, envelope operation.Enve
 		return err
 	}
 
+	if len(data) > operation.MaxEnvelopeBytes {
+		return fmt.Errorf("%w: encoded envelope is too large", errRepairEvidence)
+	}
+
 	if err := workerprocess.WriteFile(filepath.Join(directory, "envelope.json"), data); err != nil {
 		return err
 	}
