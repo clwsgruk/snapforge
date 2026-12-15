@@ -290,17 +290,13 @@ func newMeasureCommand(dependencies workerDependencies) *cobra.Command {
 
 			envelope := databranch.MeasurementEnvelope(run, result, measureErr, nonNilNow(dependencies.now)())
 
-			data, err := operation.Encode(envelope)
+			digest, err := workerprocess.WriteEnvelope(outputPath, envelope)
 			if err != nil {
 				return err
 			}
 
-			if err := workerprocess.WriteFile(outputPath, data); err != nil {
-				return err
-			}
-
 			outputs := measureOutputs(result, envelope)
-			outputs["payload-digest"] = operation.PayloadDigest(data)
+			outputs["payload-digest"] = digest
 
 			outputs["producer-attempt"] = strconv.Itoa(run.Attempt)
 			if err := workerprocess.AppendGitHubOutputs(githubOutputPath(command, githubOutput), outputs); err != nil {

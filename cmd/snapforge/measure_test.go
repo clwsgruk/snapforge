@@ -44,7 +44,7 @@ func TestMeasureCommandPublishesWorkerErrorWhenMeasurementFails(t *testing.T) {
 		t.Fatalf("read measure outputs: %v", readErr)
 	}
 
-	if !strings.Contains(string(outputs), "event-id="+envelope.EventID+"\n") {
+	if !strings.Contains(string(outputs), "event-id="+envelope.EventID+"\n") || !strings.Contains(string(outputs), "payload-digest="+operation.PayloadDigest(data)+"\n") {
 		t.Fatalf("measure outputs = %s", outputs)
 	}
 }

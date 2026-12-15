@@ -157,7 +157,9 @@ func writeRepairResult(request Request, result LoopResult, outputPath string, oc
 		return err
 	}
 
-	return workerprocess.WriteEnvelope(outputPath, envelope)
+	_, err = workerprocess.WriteEnvelope(outputPath, envelope)
+
+	return err
 }
 
 func repairDeadline(value string, budget time.Duration, now time.Time) (time.Time, error) {

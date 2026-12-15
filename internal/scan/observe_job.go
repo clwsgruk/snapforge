@@ -164,18 +164,14 @@ func (j ObserveJob) writeResult(result operation.ScanResult, outcome operation.O
 		OperatorRetryAllowed: outcome.Retryable(), ScanResult: &result,
 	}
 
-	data, err := operation.Encode(envelope)
+	digest, err := workerprocess.WriteEnvelope(filepath.Join(j.OutputDir, "envelope.json"), envelope)
 	if err != nil {
-		return err
-	}
-
-	if err := workerprocess.WriteFile(filepath.Join(j.OutputDir, "envelope.json"), data); err != nil {
 		return err
 	}
 
 	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
 		"event-id": envelope.EventID, "operation-id": opID,
-		"payload-digest": fmt.Sprintf("sha256:%x", sha256.Sum256(data)),
+		"payload-digest": digest,
 	})
 }
 

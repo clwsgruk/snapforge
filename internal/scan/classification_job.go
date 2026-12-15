@@ -37,12 +37,8 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 		Classification: classification, PublicEvidence: j.PublicEvidence,
 	}
 
-	data, err := operation.Encode(event)
+	digest, err := workerprocess.WriteEnvelope(j.Output, event)
 	if err != nil {
-		return err
-	}
-
-	if err := workerprocess.WriteFile(j.Output, data); err != nil {
 		return err
 	}
 
@@ -50,7 +46,7 @@ func (j ClassificationJob) Write(classification *operation.ClassificationResult,
 	_ = workerprocess.AppendGitHubSummary(fmt.Sprintf("### Read-only classification\n\nOutcome: %s\n", event.Outcome))
 
 	return workerprocess.AppendGitHubOutputs(j.GitHubOutput, map[string]string{
-		"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt), "payload-digest": operation.PayloadDigest(data),
+		"event-id": event.EventID, "run-attempt": strconv.Itoa(j.Run.Attempt), "payload-digest": digest,
 	})
 }
 

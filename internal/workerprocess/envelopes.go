@@ -6,16 +6,16 @@ import (
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
-// WriteEnvelope encodes a public operation envelope and atomically writes its artifact.
-func WriteEnvelope(path string, envelope operation.Envelope) error {
+// WriteEnvelope atomically writes a canonical envelope and returns the digest of the published bytes.
+func WriteEnvelope(path string, envelope operation.Envelope) (string, error) {
 	data, err := operation.Encode(envelope)
 	if err != nil {
-		return err
+		return "", err
 	}
 
 	if err := WriteFile(path, data); err != nil {
-		return fmt.Errorf("write %s envelope: %w", envelope.EventID, err)
+		return "", fmt.Errorf("write %s envelope: %w", envelope.EventID, err)
 	}
 
-	return nil
+	return operation.PayloadDigest(data), nil
 }

@@ -297,17 +297,13 @@ func (g guardedEffectGitHub) Do(ctx context.Context, method, path string, body a
 
 // WriteClaimResult writes one terminal result and its trusted job handoff.
 func WriteClaimResult(event operation.Envelope, envelopePath, githubOutput string) error {
-	data, err := operation.Encode(event)
+	digest, err := workerprocess.WriteEnvelope(envelopePath, event)
 	if err != nil {
-		return err
-	}
-
-	if err := workerprocess.WriteFile(envelopePath, data); err != nil {
 		return err
 	}
 
 	return workerprocess.AppendGitHubOutputs(githubOutput, map[string]string{
 		"operation-id": event.OperationID, "event-id": event.EventID, "outcome": string(event.Outcome),
-		"payload-digest": operation.PayloadDigest(data), "producer-attempt": strconv.Itoa(event.Run.Attempt),
+		"payload-digest": digest, "producer-attempt": strconv.Itoa(event.Run.Attempt),
 	})
 }
