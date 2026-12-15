@@ -3,7 +3,6 @@ package validation
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -76,19 +75,19 @@ func TestSnapBuildRunsInSelectedProject(t *testing.T) {
 
 	writeProject(t, workspace, ".github/workflows/sdk.yml", "on: push\njobs:\n  release:\n    steps:\n      - uses: snapcrafters/ci/release-to-candidate@main\n        with:\n          snapcraft-project-root: sdk\n")
 
-	runner := &packArtifactRunner{produceSnap: true}
+	runner := successfulPack()
 
 	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: output, WorkflowPath: ".github/workflows/sdk.yml"})
 	if err != nil || result.Status != "passed" {
 		t.Fatalf("result=%+v error=%v", result, err)
 	}
 
-	if runner.directory != filepath.Join(workspace, "sdk") {
-		t.Fatalf("Snapcraft ran in %q instead of the selected SDK project", runner.directory)
+	if len(runner.commands) != 2 || runner.commands[0].Directory != filepath.Join(workspace, "sdk") || runner.commands[1].Directory != runner.commands[0].Directory {
+		t.Fatalf("unexpected build and cleanup for selected SDK project: %+v", runner.commands)
 	}
 
 	contents, err := os.ReadFile(filepath.Join(output, "validation.snap"))
-	if err != nil || !strings.Contains(string(contents), "snap") {
+	if err != nil || string(contents) != "snap" {
 		t.Fatalf("snap=%s error=%v", contents, err)
 	}
 }

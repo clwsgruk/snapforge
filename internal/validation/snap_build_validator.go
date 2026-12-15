@@ -86,14 +86,15 @@ func (v SnapBuildValidator) buildAndTest(ctx context.Context, input Input, proje
 	if joinErr != nil {
 		return result, fmt.Errorf("prepare project-local snap path: %w", joinErr)
 	}
+	// On success the registry owns the moved artifact until dependent checks finish.
+	defer func() { _ = os.Remove(projectSnapPath) }()
 	defer func() {
-		// Successful output moves to validation.snap for subsequent validators.
-		// Project-local cleanup is best-effort on failed builds; the registry
-		// removes validation.snap after all dependent checks finish.
-		_ = os.Remove(projectSnapPath)
-	}()
-	defer func() {
-		clean, cleanErr := v.clean(ctx, projectDirectory, input.OutputDir)
+		// Cleanup needs its own deadline after a failed or cancelled build. The
+		// validation queue remains occupied until this attempt has finished.
+		cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+		defer cancel()
+
+		clean, cleanErr := v.clean(cleanupContext, projectDirectory, filepath.Join(input.OutputDir, "snapcraft-clean-final.log"))
 		result.Commands = append(result.Commands, clean)
 
 		if cleanErr != nil {
@@ -145,15 +146,10 @@ func (v SnapBuildValidator) buildAndTest(ctx context.Context, input Input, proje
 	return result, nil
 }
 
-func (v SnapBuildValidator) clean(ctx context.Context, project, output string) (CommandResult, error) {
-	// Cleanup needs its own deadline after a failed or cancelled build. The
-	// validation queue remains occupied until this attempt has finished.
-	cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
-	defer cancel()
-
-	clean, cleanErr := runCommand(cleanupContext, v.Runner, "snapcraft clean --use-lxd", Command{
+func (v SnapBuildValidator) clean(ctx context.Context, project, logPath string) (CommandResult, error) {
+	clean, cleanErr := runCommand(ctx, v.Runner, "snapcraft clean --use-lxd", Command{
 		Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"},
-		Directory: project, LogPath: filepath.Join(output, "snapcraft-clean-final.log"),
+		Directory: project, LogPath: logPath,
 	})
 	if cleanErr != nil {
 		return clean, fmt.Errorf("snapcraft cleanup: %w", cleanErr)

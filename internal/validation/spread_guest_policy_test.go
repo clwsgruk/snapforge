@@ -26,18 +26,8 @@ func writeGuestSpreadFixture(t *testing.T, config, task string) string {
 	t.Helper()
 	root := t.TempDir()
 
-	project := filepath.Join(root, "spread", "general", "fixture")
-	if err := os.MkdirAll(project, 0o700); err != nil {
-		t.Fatalf("prepare isolated suite fixture: %v", err)
-	}
-
-	if err := os.WriteFile(filepath.Join(root, "snapcraft-test.yaml"), []byte(config), 0o600); err != nil {
-		t.Fatalf("write Craft test configuration: %v", err)
-	}
-
-	if err := os.WriteFile(filepath.Join(project, "task.yaml"), []byte(task), 0o600); err != nil {
-		t.Fatalf("write nested guest task: %v", err)
-	}
+	writeProject(t, root, "snapcraft-test.yaml", config)
+	writeProject(t, root, "spread/general/fixture/task.yaml", task)
 
 	return root
 }
@@ -67,7 +57,7 @@ func TestGuestSpreadHostPolicyStopsBeforeSnapcraft(t *testing.T) {
 			}
 		}
 
-		runner := &packArtifactRunner{}
+		runner := &buildScriptRunner{}
 
 		result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
 			Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
@@ -79,7 +69,7 @@ func TestGuestSpreadHostPolicyStopsBeforeSnapcraft(t *testing.T) {
 }
 
 type nestedSpreadFixtureRunner struct {
-	packArtifactRunner
+	*buildScriptRunner
 	projectYAML string
 	artifact    string
 	hyphenFile  string
@@ -91,7 +81,7 @@ func (*nestedSpreadFixtureRunner) CheckTools(context.Context, []string) error { 
 
 func (r *nestedSpreadFixtureRunner) Run(ctx context.Context, command Command) (int, time.Duration, error) {
 	if command.Name != "craft.spread" {
-		return r.packArtifactRunner.Run(ctx, command)
+		return r.buildScriptRunner.Run(ctx, command)
 	}
 
 	r.commands = append(r.commands, command)
@@ -129,7 +119,7 @@ func TestGuestSpreadRunsAuditedSuiteAgainstThePackedSnap(t *testing.T) {
 		t.Fatalf("write ordinary hyphen-prefixed file: %v", err)
 	}
 
-	runner := &nestedSpreadFixtureRunner{packArtifactRunner: packArtifactRunner{produceSnap: true}}
+	runner := &nestedSpreadFixtureRunner{buildScriptRunner: successfulPack()}
 
 	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
 		Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
@@ -153,7 +143,7 @@ func TestGuestSpreadRunsAuditedSuiteAgainstThePackedSnap(t *testing.T) {
 func TestGuestSpreadRefusesExcludesThatRemoveThePackedSnap(t *testing.T) {
 	for _, pattern := range []string{"*.snap", guestSpreadArtifact, "./" + guestSpreadArtifact, "*"} {
 		workspace := writeGuestSpreadFixture(t, guestSpreadFixture+"exclude: ['"+pattern+"']\n", "summary: Guest fixture\nexecute: true\n")
-		runner := &packArtifactRunner{}
+		runner := &buildScriptRunner{}
 
 		result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
 			Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64",
@@ -179,7 +169,7 @@ func TestSpreadFailureAlwaysCleansUp(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			runner := &nestedSpreadFixtureRunner{packArtifactRunner: packArtifactRunner{produceSnap: true}, testExit: tc.exit, testErr: tc.err}
+			runner := &nestedSpreadFixtureRunner{buildScriptRunner: successfulPack(), testExit: tc.exit, testErr: tc.err}
 
 			result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: workspace, OutputDir: t.TempDir(), Architecture: "amd64"})
 			if result.Status != "failed" || IsRejected(err) != (tc.exit != 0) || tc.err != nil && !errors.Is(err, tc.err) {

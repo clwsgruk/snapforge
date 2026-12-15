@@ -98,7 +98,14 @@ func TestGuestReportFollowsParityOrder(t *testing.T) {
 		rows := slices.Clone(passed)
 		rows[i].ValidatorID = ids[(i+1)%len(ids)]
 		check("validated", rows, false)
+
 		rows[i] = passed[i]
+		if i > 0 {
+			rows[i], rows[i-1] = rows[i-1], rows[i]
+			check("validated", rows, false)
+			rows = slices.Clone(passed)
+		}
+
 		rows[i].Commands = make([]CommandResult, 64)
 		check("validated", rows, true)
 		rows[i].Commands = append(rows[i].Commands, CommandResult{})
@@ -107,13 +114,14 @@ func TestGuestReportFollowsParityOrder(t *testing.T) {
 		rows[i] = passed[i]
 		for outcome, status := range map[string]string{"validation-failed": "failed", "validator-unavailable": "unavailable"} {
 			check(outcome, passed[:i+1], false)
-			rows[i].Status = status
+			rows[i] = Result{ValidatorID: id, Status: status}
 			check(outcome, rows[:i+1], true)
 			check("validated", rows, false)
 
 			if i+1 < len(ids) {
 				rows[i+1].Status = status
 				check(outcome, rows[:i+2], false)
+				rows[i+1] = passed[i+1]
 			}
 		}
 	}

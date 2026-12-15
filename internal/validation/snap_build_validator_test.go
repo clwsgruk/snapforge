@@ -14,76 +14,17 @@ var (
 	errUnexpectedValidationCommand = errors.New("unexpected validation command")
 )
 
-type packArtifactRunner struct {
-	produceSnap bool
-	directory   string
-	commands    []Command
-}
-
-func (f *packArtifactRunner) Run(_ context.Context, command Command) (int, time.Duration, error) {
-	f.commands = append(f.commands, command)
-
-	f.directory = command.Directory
-	if command.Name != "snapcraft" || len(command.Arguments) == 0 {
-		return 1, time.Second, errUnexpectedValidationCommand
-	}
-
-	if command.Arguments[0] == "clean" {
-		return 0, time.Second, nil
-	}
-
-	if command.Arguments[0] != "pack" {
-		return 1, time.Second, errUnexpectedValidationCommand
-	}
-
-	if f.produceSnap {
-		if len(command.Arguments) != 4 || command.Arguments[2] != "--output" {
-			return 1, time.Second, errInvalidSnapOutput
-		}
-
-		if filepath.IsAbs(command.Arguments[len(command.Arguments)-1]) {
-			return 1, time.Second, errInvalidSnapOutput
-		}
-
-		writeFileErr := os.WriteFile(filepath.Join(command.Directory, command.Arguments[len(command.Arguments)-1]), []byte("snap"), 0o640)
-		if writeFileErr != nil {
-			return 1, time.Second, writeFileErr
-		}
-	}
-
-	return 0, time.Second, nil
-}
-
 func TestSnapBuildRequiresProducedSnap(t *testing.T) {
-	t.Parallel()
+	runner := &buildScriptRunner{steps: []buildCommandStep{{operation: "pack"}}}
 
-	runner := &packArtifactRunner{}
-	workspace, output := t.TempDir(), t.TempDir()
-
-	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
-		ExecutionID: "validation-1", Repository: "snapcrafters/example", Workspace: workspace,
-		BaseSHA: "abc", OutputDir: output, Architecture: "amd64",
-	})
-	if err == nil || result.Status != "failed" {
-		t.Fatalf("Validate() = %#v, %v, want failed missing artifact", result, err)
+	result, err := (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: t.TempDir(), OutputDir: t.TempDir()})
+	if !errors.Is(err, os.ErrNotExist) || IsRejected(err) || result.Status != "failed" {
+		t.Fatalf("missing snap: %+v, %v", result, err)
 	}
+}
 
-	runner.produceSnap = true
-
-	result, err = (SnapBuildValidator{Runner: runner}).Validate(t.Context(), Input{
-		ExecutionID: "validation-2", Repository: "snapcrafters/example", Workspace: workspace,
-		BaseSHA: "abc", OutputDir: output, Architecture: "amd64",
-	})
-	if err != nil || result.Status != "passed" {
-		t.Fatalf("Validate() = %#v, %v, want passed", result, err)
-	}
-
-	wantPath := filepath.Join(output, "validation.snap")
-
-	_, statErr := os.Stat(wantPath)
-	if statErr != nil {
-		t.Fatalf("temporary snap unavailable to subsequent validators: %v", statErr)
-	}
+func successfulPack() *buildScriptRunner {
+	return &buildScriptRunner{steps: []buildCommandStep{{operation: "pack", produceSnap: true}}}
 }
 
 type buildScriptRunner struct {
@@ -104,7 +45,7 @@ func (r *buildScriptRunner) Run(_ context.Context, command Command) (int, time.D
 
 	r.commands = append(r.commands, command)
 	if index >= len(r.steps) {
-		if command.Name == "snapcraft" && len(command.Arguments) == 2 && command.Arguments[0] == "clean" {
+		if command.Name == "snapcraft" && len(command.Arguments) == 2 && command.Arguments[0] == "clean" && command.Arguments[1] == "--use-lxd" {
 			return 0, time.Second, nil
 		}
 
@@ -123,7 +64,7 @@ func (r *buildScriptRunner) Run(_ context.Context, command Command) (int, time.D
 	}
 
 	if step.produceSnap {
-		if len(command.Arguments) != 4 || command.Arguments[2] != "--output" || filepath.IsAbs(command.Arguments[3]) {
+		if len(command.Arguments) != 4 || command.Arguments[1] != "--use-lxd" || command.Arguments[2] != "--output" || filepath.IsAbs(command.Arguments[3]) {
 			return 1, time.Second, errInvalidSnapOutput
 		}
 
@@ -174,7 +115,7 @@ func TestSnapBuildCommandFailures(t *testing.T) {
 	}{
 		{name: "ordinary build rejection does not recover", steps: []buildCommandStep{{operation: "pack", exit: 2, log: "compiler failed"}}, wantStatus: "failed", wantFailure: "snap build exited with status 2"},
 		{name: "worker error does not recover", steps: []buildCommandStep{{operation: "pack", err: errWorkerUnavailable, log: "The device already exists"}}, wantStatus: "unavailable", wantCause: errWorkerUnavailable},
-		{name: "clean rejection", steps: []buildCommandStep{stale, {operation: "clean", exit: 3}}, wantStatus: "failed", wantFailure: "snapcraft LXD recovery exited with status 3"},
+		{name: "LXD recovery failed", steps: []buildCommandStep{stale, {operation: "clean", exit: 3}}, wantStatus: "failed", wantCause: errSnapcraftCleanupExit},
 		{name: "clean worker error", steps: []buildCommandStep{stale, {operation: "clean", err: errWorkerUnavailable}}, wantStatus: "failed", wantCause: errWorkerUnavailable},
 		{name: "retry rejection", steps: []buildCommandStep{stale, {operation: "clean"}, {operation: "pack", exit: 4}}, wantStatus: "failed", wantFailure: "snap build retry exited with status 4"},
 		{name: "retry worker error", steps: []buildCommandStep{stale, {operation: "clean"}, {operation: "pack", err: errWorkerUnavailable}}, wantStatus: "failed", wantCause: errWorkerUnavailable},
