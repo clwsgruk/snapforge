@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-15T06:04:09.686659727Z",
+  "generated_at": "2026-12-15T06:04:50.559492237Z",
   "application_version": "72835c7348a9e717be5a275e0632cb4796bc0530",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8332,6 +8332,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-1fca9c46fcd3bbd0945ba2d64a594787",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+        "action_id": "action-scan-8478b470e117e1cde5841c8a8bdb45c0"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49475652131"
+      },
+      "request_id": "req-auto-1fca9c46fcd3bbd0945ba2d64a594787",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-8478b470e117e1cde5841c8a8bdb45c0",
+        "expected_binding": "sha256:8478b470e117e1cde5841c8a8bdb45c0bc714a04b2cfe0ccbaec0aa1dbdbf46f"
+      },
+      "created_at": "2026-12-15T06:04:50.559492237Z",
+      "updated_at": "2026-12-15T06:04:50.559492237Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49475652131,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -28553,7 +28585,9 @@
       "operation_id": "op-scan-49475652131",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-1fca9c46fcd3bbd0945ba2d64a594787",
+      "submitted_at": "2026-12-15T06:04:50.559492237Z",
       "binding_hash": "sha256:8478b470e117e1cde5841c8a8bdb45c0bc714a04b2cfe0ccbaec0aa1dbdbf46f",
       "created_at": "2026-12-09T21:00:55Z",
       "evidence_stale": false,
