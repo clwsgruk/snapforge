@@ -158,7 +158,7 @@ func TestNormalizeRepairRequiresMatchingValidatedEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	staged, err := stagePublishedRepair(t.Context(), &stagingRecorder{}, f.record, f.audit, f.durableCandidate, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: f.now})
+	staged, err := stagePublishedRepair(t.Context(), &stagingRecorder{}, f.record, f.audit, f.durableCandidate, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: f.now, authorize: f.authorize})
 	if err != nil {
 		t.Fatal(err)
 	}

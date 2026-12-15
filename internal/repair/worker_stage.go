@@ -7,18 +7,16 @@ import (
 	"time"
 
 	"github.com/clwsgruk/snapforge/internal/databranch"
-
 	"github.com/clwsgruk/snapforge/internal/operation"
 )
 
 var (
 	errStagingPublication = errors.New("staging requires the exact published validated repair and unexpired candidate")
-	errStageOptions       = errors.New("durable staging requires an operation, accepted validation, private workspace, result directory and controller run")
+	errStageOptions       = errors.New("durable staging requires an operation, accepted validation, private workspace, result directory, controller run and authorization check")
 )
 
 type stageOptions struct {
-	attempt int
-
+	attempt   int
 	root      string
 	canWrite  bool
 	now       time.Time
@@ -68,16 +66,12 @@ func stagePublishedRepair(ctx context.Context, stager Stager, record databranch.
 		return operation.Envelope{}, errStagingPublication
 	}
 
-	if record.StagingOutcome == operation.OutcomeStaged {
-		return operation.Envelope{}, nil
+	if options.authorize == nil {
+		return operation.Envelope{}, errStageOptions
 	}
 
 	authorize := func(ctx context.Context) error {
-		if options.authorize != nil {
-			return options.authorize(ctx, bound.ExpiresAt)
-		}
-
-		return nil
+		return options.authorize(ctx, bound.ExpiresAt)
 	}
 
 	if err := authorize(ctx); err != nil {

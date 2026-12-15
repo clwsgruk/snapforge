@@ -1,8 +1,6 @@
 package repair
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -34,54 +32,7 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 
 	run := operation.Run{Repository: "clwsgruk/snapforge", Workflow: operation.MonitorWorkflow, ID: 101, Attempt: 2}
 	now := time.Date(2026, 11, 30, 13, 0, 0, 0, time.UTC)
-	patch := []byte("complete verified patch\n")
-	log := []byte("passed")
-
-	members := map[string][]byte{operation.RepairCandidatePatchPath: patch}
-
-	manifest := operation.RepairCandidate{
-		SchemaVersion: operation.RepairCandidateSchemaVersion, OperationID: opID, Run: run,
-		RepairIteration: 1, Repository: repository, FindingID: findingID, BaseSHA: strings.Repeat("a", 40),
-		FailedHeadSHA: strings.Repeat("d", 40), WorkflowPath: ".github/workflows/build.yml",
-		TreeSHA: strings.Repeat("b", 40), PatchDigest: operation.PayloadDigest(patch), SnapDigest: operation.PayloadDigest(log),
-		PRTitle: "fix: restore packaging", Summary: "Restore the package build",
-		Agent:   operation.RepairAgentStats{Model: "fixture"},
-		Commits: []operation.RepairCommit{{Subject: "fix: restore packaging", Body: "Repair the package build.", Paths: []string{"snap/snapcraft.yaml"}}},
-	}
-
-	for _, name := range operation.RequiredRepairValidators() {
-		logPath := "evidence/" + name + ".log"
-		members[logPath] = log
-		manifest.Validators = append(manifest.Validators, operation.RepairValidatorEvidence{
-			ValidatorID: name, Status: "passed", Architecture: "amd64",
-			Commands: []operation.RepairCommandEvidence{{Name: "check package", LogPath: logPath, LogDigest: manifest.SnapDigest}},
-		})
-	}
-
-	encoded, err := manifest.Encode()
-	if err != nil {
-		t.Fatalf("encode candidate manifest: %v", err)
-	}
-
-	members[operation.RepairCandidateManifestPath] = encoded
-
-	var archive bytes.Buffer
-
-	writer := zip.NewWriter(&archive)
-	for name, data := range members {
-		member, err := writer.Create(name)
-		if err != nil {
-			t.Fatalf("create candidate ZIP member: %v", err)
-		}
-
-		if _, err := member.Write(data); err != nil {
-			t.Fatalf("write candidate ZIP member: %v", err)
-		}
-	}
-
-	if err := writer.Close(); err != nil {
-		t.Fatalf("finish candidate ZIP: %v", err)
-	}
+	archive := stagedCandidateArchive(t, run, repository, findingID, opID)
 
 	validation := operation.Envelope{
 		SchemaVersion: operation.SchemaVersion, EventID: "evt-validation", OperationID: opID,
@@ -90,7 +41,7 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 		Subject: operation.Subject{Repository: repository, FindingID: findingID}, Actor: "github-actions[bot]",
 		Evidence: []operation.EvidenceRef{
 			{
-				Kind: "repair-candidate", Name: "candidate", Digest: operation.PayloadDigest(archive.Bytes()),
+				Kind: "repair-candidate", Name: "candidate", Digest: operation.PayloadDigest(archive),
 				RunID: run.ID, RunAttempt: run.Attempt, ExpiresAt: now.Add(60 * 24 * time.Hour), Redacted: true,
 			},
 		},
@@ -101,13 +52,13 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 		t.Fatal(err)
 	}
 
-	bundle, err := operation.DecodeCandidateBundle(archive.Bytes(), validation)
+	bundle, err := operation.DecodeCandidateBundle(archive, validation)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	fixture := stagedRepairFixture{
-		archive: archive.Bytes(), durableCandidate: durableCandidate{validation: validation, bundle: bundle}, now: now,
+		archive: archive, durableCandidate: durableCandidate{validation: validation, bundle: bundle}, now: now,
 		record: databranch.OperationRecord{
 			SchemaVersion: databranch.RecordSchemaVersion, TerminalEventID: validation.EventID,
 			Events: []databranch.EventReference{{EventID: validation.EventID, PayloadDigest: digest, Outcome: validation.Outcome, Status: validation.Status, OccurredAt: validation.OccurredAt}},
@@ -124,6 +75,61 @@ func buildStagedRepairFixture(t *testing.T) stagedRepairFixture {
 	fixture.validation.Actor = "" // The job artifact omits the publisher's API-derived actor.
 
 	return fixture
+}
+
+func stagedCandidateArchive(t *testing.T, run operation.Run, repository, findingID, opID string) []byte {
+	t.Helper()
+
+	patch := []byte("complete verified patch\n")
+	log := []byte("passed")
+
+	members := []candidateMember{{name: operation.RepairCandidatePatchPath, data: patch}}
+
+	manifest := operation.RepairCandidate{
+		SchemaVersion: operation.RepairCandidateSchemaVersion, OperationID: opID, Run: run,
+		RepairIteration: 1, Repository: repository, FindingID: findingID, BaseSHA: strings.Repeat("a", 40),
+		FailedHeadSHA: strings.Repeat("d", 40), WorkflowPath: ".github/workflows/build.yml",
+		TreeSHA: strings.Repeat("b", 40), PatchDigest: operation.PayloadDigest(patch), SnapDigest: operation.PayloadDigest(log),
+		PRTitle: "fix: restore packaging", Summary: "Restore the package build",
+		Agent:   operation.RepairAgentStats{Model: "fixture"},
+		Commits: []operation.RepairCommit{{Subject: "fix: restore packaging", Body: "Repair the package build.", Paths: []string{"snap/snapcraft.yaml"}}},
+	}
+
+	for _, name := range operation.RequiredRepairValidators() {
+		logPath := "evidence/" + name + ".log"
+		members = append(members, candidateMember{name: logPath, data: log})
+		manifest.Validators = append(manifest.Validators, operation.RepairValidatorEvidence{
+			ValidatorID: name, Status: "passed", Architecture: "amd64",
+			Commands: []operation.RepairCommandEvidence{{Name: "check package", LogPath: logPath, LogDigest: manifest.SnapDigest}},
+		})
+	}
+
+	encoded, err := manifest.Encode()
+	if err != nil {
+		t.Fatalf("encode candidate manifest: %v", err)
+	}
+
+	members = append(members, candidateMember{name: operation.RepairCandidateManifestPath, data: encoded})
+
+	path := filepath.Join(t.TempDir(), "candidate.zip")
+	if err := writeCandidateArchive(path, members); err != nil {
+		t.Fatal(err)
+	}
+
+	archive, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return archive
+}
+
+func (f stagedRepairFixture) authorize(_ context.Context, expiresAt time.Time) error {
+	if !expiresAt.Equal(f.validation.Evidence[0].ExpiresAt) {
+		return ErrStagingObsolete
+	}
+
+	return nil
 }
 
 type stagingRecorder struct {
@@ -175,7 +181,7 @@ func TestTrustedStagingRejectsUnacceptedOrMisboundValidation(t *testing.T) {
 
 			stager := &stagingRecorder{}
 
-			_, err := stagePublishedRepair(t.Context(), stager, record, audit, published, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: now})
+			_, err := stagePublishedRepair(t.Context(), stager, record, audit, published, stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: now, authorize: fixture.authorize})
 			if !errors.Is(err, errStagingPublication) || len(stager.inputs) != 0 {
 				t.Fatalf("invalid validation reached GitHub: %v %+v", err, stager.inputs)
 			}
@@ -195,6 +201,19 @@ func TestTrustedStagingRejectsCorruptArchiveBeforeEffects(t *testing.T) {
 	files := publishedRepairFiles(t, fixture, validation)
 	if _, err := readDurableCandidate(t.Context(), files, validation.Run.Repository, "0123456789abcdef0123456789abcdef01234567", fixture.record); !errors.Is(err, operation.ErrInvalid) {
 		t.Fatalf("corrupt archive: %v", err)
+	}
+}
+
+func TestPublishedStageRequiresAuthorization(t *testing.T) {
+	t.Parallel()
+
+	f := buildStagedRepairFixture(t)
+	stager := &stagingRecorder{}
+	options := stageOptions{attempt: 3, root: t.TempDir(), canWrite: true, now: f.now}
+
+	_, err := stagePublishedRepair(t.Context(), stager, f.record, f.audit, f.durableCandidate, options)
+	if !errors.Is(err, errStageOptions) || len(stager.inputs) != 0 {
+		t.Fatalf("missing authorization led to %d staging calls, err=%v", len(stager.inputs), err)
 	}
 }
 
@@ -265,7 +284,7 @@ func TestDurableStagingUsesAcceptedBytesAfterActionsUploadExpires(t *testing.T) 
 		stager := &stagingRecorder{}
 
 		stage, err := stagePublishedRepair(t.Context(), stager, fixture.record, fixture.audit, read, stageOptions{
-			attempt: run.Attempt, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour),
+			attempt: run.Attempt, root: directory, canWrite: writable, now: fixture.now.Add(8 * 24 * time.Hour), authorize: fixture.authorize,
 		})
 		if err != nil || stage.Staging == nil || stage.Staging.ValidationAttempt != validation.Run.Attempt ||
 			stage.Staging.CandidateDigest != validation.Evidence[0].Digest || stage.Staging.ValidationEventID != validation.EventID {
