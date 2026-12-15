@@ -1,6 +1,7 @@
 package operation
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -87,7 +88,7 @@ func TestRepairCandidateRoundTripAndEnvelopeBinding(t *testing.T) {
 			ht.Fatalf("re-encode candidate: %v", err)
 		}
 
-		if decoded.IssueSummary != candidate.IssueSummary || decoded.HowToTest != candidate.HowToTest || string(encoded) != string(reencoded) {
+		if decoded.IssueSummary != candidate.IssueSummary || decoded.HowToTest != candidate.HowToTest || !bytes.Equal(encoded, reencoded) || !bytes.HasSuffix(encoded, []byte("}\n")) {
 			ht.Fatal("candidate JSON did not round-trip canonically")
 		}
 	}, hegel.WithTestCases(40))
@@ -118,6 +119,17 @@ func TestRepairCandidateEncodingLimit(t *testing.T) {
 		if size > MaxRepairCandidateBytes {
 			if !errors.Is(err, errRepairCandidateTooLarge) || data != nil {
 				t.Fatalf("oversized manifest encoded %d bytes, error %v", len(data), err)
+			}
+
+			// A stored, compact manifest can still fit even when the
+			// indented form would exceed the publication limit.
+			compact, err := json.Marshal(candidate)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := DecodeRepairCandidate(compact); err != nil {
+				t.Fatalf("compact manifest of %d bytes rejected: %v", len(compact), err)
 			}
 
 			continue
@@ -180,7 +192,7 @@ func TestRepairCandidateRequiresExactBundleDigest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := c.ValidateForEnvelope(e, PayloadDigest([]byte("other"))); !errors.Is(err, ErrInvalidRepairCandidate) {
+	if err := c.ValidateForEnvelope(e, PayloadDigest([]byte("other"))); !errors.Is(err, ErrInvalidRepairCandidate) || !strings.Contains(err.Error(), "this exact bundle") {
 		t.Fatalf("bundle mismatch error = %v, want ErrInvalidRepairCandidate", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -27,7 +28,7 @@ func TestDirectScanReceiptSurvivesLostRefResponseAndArtifactExpiry(t *testing.T)
 	event, files := directScanFixture(t, 42, 1, repository, collected)
 	payload := append([]byte("  "), files["envelope.json"]...)
 	files["envelope.json"] = payload
-	handoff := databranch.ResultHandoff{ArtifactID: 7, PayloadDigest: operation.PayloadDigest(payload), OperationID: event.OperationID, Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1}
+	handoff := databranch.ResultHandoff{ArtifactID: 7, PayloadDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(payload)), OperationID: event.OperationID, Phase: databranch.PhaseScan, RunID: 42, RunAttempt: 1}
 	artifact := encodeTestArchive(t, files)
 	fake := newFakeGit()
 
