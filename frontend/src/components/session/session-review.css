@@ -58,7 +58,7 @@
   overflow-wrap: anywhere;
 }
 .agent-metrics > div:first-child dd {
-  color: var(--color-foreground-primary-success);
+  color: var(--color-text-success);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -111,7 +111,7 @@
   box-shadow: 0 0 0 1px var(--color-border-muted);
 }
 .review-switch .schema-link {
-  color: var(--color-foreground-primary-information);
+  color: var(--color-text-link);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

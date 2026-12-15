@@ -133,7 +133,7 @@
   margin: 0;
 }
 .operation-attempt__validator {
-  color: var(--color-foreground-primary-error);
+  color: var(--color-text-error);
 }
 .operation-diagnostic {
   background: var(--color-background-container);

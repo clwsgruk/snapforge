@@ -120,7 +120,7 @@
   background: var(--color-foreground-ghost-hover);
 }
 .analytics-rank .analytics-chart-label span {
-  color: var(--color-foreground-primary-information);
+  color: var(--color-text-link);
   text-align: start;
 }
 .analytics-rank[aria-pressed="true"] .analytics-chart-label span {

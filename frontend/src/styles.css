@@ -28,16 +28,15 @@ body {
   margin: 0;
 }
 .app-link {
-  color: var(--color-foreground-primary-information);
+  color: var(--color-text-link);
   font-weight: var(--typography-weight-regular);
   text-decoration: none;
   text-underline-offset: var(--dimension-050);
 }
 .app-link:visited {
-  color: var(--color-foreground-primary-information);
+  color: var(--color-text-link);
 }
 .app-link:hover {
-  color: var(--color-foreground-primary-information);
   text-decoration: underline;
 }
 .app-link:focus-visible {
