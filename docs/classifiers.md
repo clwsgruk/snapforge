@@ -10,7 +10,7 @@ match strong. This threshold determines policy authority.
 
 | Disposition | Possible next step |
 | --- | --- |
-| `transient` | Rerun failed jobs on the current attempt. |
+| `transient` | Rerun failed jobs when authorized. [Pages conflicts](#pages-state-aware-recovery) require review. |
 | `non-transient` | Reserve a [repair](remediators.md) for a current, authoritative source defect. |
 | `blocked` | Review the external service, runner or integration. |
 | `unknown` | Review, or [agent fallback](#agent-fallback) for complete, inconclusive evidence. |
@@ -83,8 +83,8 @@ are recorded separately from deterministic routes.
 ## Pages state-aware recovery
 
 The `github-pages-state` diagnosis sets the `pages-state` recovery policy.
-**Check the live deployment before retrying.** The
-assessment preserves the transient diagnosis and evidence but withholds rerun
+**Check the live deployment before retrying.**
+The assessment preserves the transient diagnosis and evidence but withholds rerun
 authority, even when all jobs agree. It does not request an agent verdict.
 A Pages service outage can still qualify for an ordinary rerun.
 

@@ -30,6 +30,7 @@ A [receipt](data-branch.md#records) identifies the published result or confirmed
 | Pinned reads and publication | [databranch](../internal/databranch), [ledger](../internal/ledger) | [Trust rules](../.kb/runtime-boundaries.md) |
 | GitHub clients, decisions and FYIs | [github](../internal/github), [action](../internal/action), [notification](../internal/notification) | [Target writes](safety-model.md#target-write-admission) |
 | Host sandbox and container runtime | [agent](../internal/agent), [agentruntime](../internal/agentruntime) | [Isolation](safety-model.md#evidence) |
+| Unauthenticated Git commands | [checkout](../internal/checkout) | [Go boundaries](../internal/.kb/backend-development.md) |
 | Repair, staging and validation | [repair](../internal/repair), [validation](../internal/validation) | [Repair lifecycle](remediators.md) |
 | Dashboard API and UI | [dashboard](../internal/dashboard), [frontend](../frontend/src) | [View map](dashboard-design.md) |
 

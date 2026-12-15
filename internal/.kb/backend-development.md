@@ -13,6 +13,8 @@ Follow the [package map](../../docs/architecture.md#layout). Define narrow
 interfaces at the consumer. Keep shared contracts independent of adapters and
 `ledger` independent of workers. Put envelopes in `operation`, pinned reads and
 record paths in `databranch`, and [classification authority](../triage/.kb/classifier-changes.md) in `triage`.
+Use `checkout` for unauthenticated Git reads and local candidate trees. Keep
+authenticated fork and push operations in `repair`.
 
 ## §2 - Go style and size
 
