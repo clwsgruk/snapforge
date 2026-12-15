@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"hegel.dev/go/hegel"
 
@@ -33,6 +34,21 @@ func TestScanBoundsSerializedRepository(t *testing.T) {
 
 		checkRepositorySize(ht, original, count, budget+distance, budget)
 	})
+}
+
+func TestScanOverflowCannotRepairInvalidIdentity(t *testing.T) {
+	result, _ := repositoryOfSize(t, assessedRepository(t), 30, (24<<10)+1)
+	invalid := result
+
+	invalid.Repository = ""
+	if _, _, err := prepareScanRepository(invalid); err == nil {
+		t.Fatal("accepted a scan without a repository")
+	}
+
+	result.CollectedAt = time.Time{}
+	if _, _, err := prepareScanRepository(result); err == nil {
+		t.Fatal("accepted a scan without a collection time")
+	}
 }
 
 func checkRepositorySize(t testing.TB, original RepositoryResult, count, size, budget int) {
@@ -82,13 +98,6 @@ func repositoryOfSize(t testing.TB, result RepositoryResult, count, size int) (R
 	project := func() []byte {
 		result.Observation["workflows"] = workflows
 
-		redacted, err := redactObservation(result.Observation)
-		if err != nil {
-			t.Fatalf("redact generated observation: %v", err)
-		}
-
-		result.Observation = redacted
-
 		member, err := projectRepository(result)
 		if err != nil {
 			t.Fatalf("project generated observation: %v", err)
@@ -103,13 +112,15 @@ func repositoryOfSize(t testing.TB, result RepositoryResult, count, size int) (R
 	}
 
 	padding := size - len(project())
-	if padding < 0 {
-		t.Fatalf("un-padded projection already exceeds target by %d bytes", -padding)
+	if padding < 2*count {
+		t.Fatalf("only %d bytes available for padding %d workflows", padding, count)
 	}
 
 	for index, workflow := range workflows {
 		n := padding / (count - index)
-		workflow["name"] = strconv.Itoa(index) + strings.Repeat("x", n)
+		// JSON escapes each ampersand as six bytes. Include UTF-8 and
+		// plain text so the limit is measured in encoded bytes, not runes.
+		workflow["name"] = strconv.Itoa(index) + "λ" + strings.Repeat("&", (n-2)/6) + strings.Repeat("x", (n-2)%6)
 		padding -= n
 	}
 

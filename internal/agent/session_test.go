@@ -142,20 +142,48 @@ func TestToolDetailsSelectOnlyThePublicInput(t *testing.T) {
 	})
 }
 
-func TestToolDetailsLeaveRoomForAssistantOutput(t *testing.T) {
-	hegel.Test(t, func(ht *hegel.T) {
-		count := hegel.Draw(ht, hegel.Integers(55, 100))
-		field := strings.Repeat("a", 256)
-		event := fmt.Sprintf("{\"type\":\"tool_use\",\"part\":{\"tool\":\"read\",\"state\":{\"status\":\"completed\",\"input\":{\"path\":%q}}}}\n", field)
-		final := strings.Repeat("z", 12000)
-		stream := strings.Repeat(event, count) + fmt.Sprintf(`{"type":"text","part":{"text":%q}}`, final)
+func TestToolDetailBudget(t *testing.T) {
+	// The transcript is checked again at publication. Check the recorder's
+	// own budget here, before that second pass can hide an overflow.
+	for width := 1; width <= 512; width++ {
+		detail := strings.Repeat("x", width)
+		line := "\n\t" + detail
+		capacity := (8 << 10) / len(line)
 
-		got := sessionEvents(strings.NewReader(stream), nil, true).text
-		if !strings.HasSuffix(got, "\nAssistant: "+final) || strings.Count(got, "Tool: read completed") != count ||
-			strings.Count(got, "\n\t"+field) != (8<<10)/(len(field)+2) {
-			ht.Fatal("tool summaries displaced assistant output or changed call order")
+		var transcript sessionTranscript
+		transcript.appendDetail("")
+
+		for range capacity + 1 {
+			transcript.appendDetail(detail)
 		}
-	})
+
+		if transcript.String() != strings.Repeat(line, capacity) {
+			t.Fatalf("expected %d complete summaries of %d bytes", capacity, width)
+		}
+	}
+}
+
+func TestToolDetailsLeaveRoomForAssistantOutput(t *testing.T) {
+	const label = "\nTool: read completed"
+
+	event := func(path string) string {
+		return fmt.Sprintf("{\"type\":\"tool_use\",\"part\":{\"tool\":\"read\",\"state\":{\"status\":\"completed\",\"input\":{\"path\":%q}}}}\n", path)
+	}
+
+	// Fifteen 512-byte lines leave room for exactly one more. A detail
+	// that misses by one byte must not displace a shorter one that fits.
+	path := strings.Repeat("a", 510)
+	stream := strings.Repeat(event(path), 15) + event(path+"b") + event(path+"cc") + event(path+"ddd") +
+		strings.Repeat(event(path), 82)
+	body := strings.Repeat("z", 12000)
+	final := "Result λ\n" + body
+	stream += fmt.Sprintf(`{"type":"text","part":{"text":%q}}`, final)
+
+	want := strings.Repeat(label+"\n\t"+path, 15) + strings.Repeat(label, 3) +
+		label + "\n\t" + path + strings.Repeat(label, 81) + "\nAssistant: Result λ\n\t" + body
+	if got := sessionEvents(strings.NewReader(stream), nil, true).text; got != strings.TrimPrefix(want, "\n") {
+		t.Fatal("tool summaries displaced assistant output or changed call order")
+	}
 }
 
 func TestFailedSessionCommitsOnlyEarlierAssistantMessages(t *testing.T) {
