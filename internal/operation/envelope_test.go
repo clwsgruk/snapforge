@@ -24,24 +24,12 @@ func TestValidEnvelopesRoundTrip(t *testing.T) {
 // normalized worker result, so generate them apart from drawEnvelope.
 func TestPublishedResultEnvelopesRoundTrip(t *testing.T) {
 	hegel.Test(t, func(ht *hegel.T) {
-		source := ClassificationSource{
-			FindingID: "finding-test", ObservationRef: "scan:42", ObservedAt: drawInstant(ht),
-			PolicyRevision: ClassificationPolicyRevision, AssessmentID: "classification-test",
-			RunID: hegel.Draw(ht, hegel.Integers[int64](1, 1<<53)), RunAttempt: 1,
-			WorkflowPath: ".github/workflows/ci.yml", HeadSHA: strings.Repeat("a", 40), EvidenceDigest: hegel.Draw(ht, digests),
-		}
-		run := drawRun(ht)
-		run.Workflow = MonitorWorkflow
+		classification := drawClassificationEnvelope(ht)
+		assertEnvelopeRoundTrip(ht, classification)
 
-		subject := Subject{Repository: "snapcrafters/example", FindingID: source.FindingID}
-		assertEnvelopeRoundTrip(ht, Envelope{
-			SchemaVersion: SchemaVersion, EventID: "evt-classify", OperationID: source.ClassificationID(subject.Repository),
-			Kind: KindClassify, Run: &run, Subject: subject, OccurredAt: source.ObservedAt, Status: StatusSucceeded, Outcome: OutcomeCompleted,
-			Reason: ClassificationReason(OutcomeCompleted), Classification: &ClassificationResult{Source: source, Disposition: observation.Unknown},
-		})
-
+		source, run := classification.Classification.Source, classification.Run
 		stage := testRepairEnvelope(testRepairCandidate(), source.EvidenceDigest)
-		stage.Subject, stage.Run, stage.Outcome, stage.Evidence = subject, &run, OutcomeStaged, nil
+		stage.Subject, stage.Run, stage.Outcome, stage.Evidence = classification.Subject, run, OutcomeStaged, nil
 		proposal := &StagedProposal{
 			BaseSHA: source.HeadSHA, TreeSHA: strings.Repeat("b", 40), PatchDigest: hegel.Draw(ht, digests),
 			StagingRepository: "clwsgruk/example", StagingBranch: "maintenance/example-0123456789abcdef",
@@ -55,6 +43,25 @@ func TestPublishedResultEnvelopesRoundTrip(t *testing.T) {
 
 		assertEnvelopeRoundTrip(ht, stage)
 	})
+}
+
+func drawClassificationEnvelope(ht *hegel.T) Envelope {
+	source := ClassificationSource{
+		FindingID: "finding-test", ObservationRef: "scan:42", ObservedAt: drawInstant(ht),
+		PolicyRevision: ClassificationPolicyRevision, AssessmentID: "classification-test",
+		RunID: hegel.Draw(ht, hegel.Integers[int64](1, 1<<53)), RunAttempt: 1,
+		WorkflowPath: ".github/workflows/ci.yml", HeadSHA: strings.Repeat("a", 40), EvidenceDigest: hegel.Draw(ht, digests),
+	}
+	run := drawRun(ht)
+	run.Workflow = MonitorWorkflow
+
+	subject := Subject{Repository: "snapcrafters/example", FindingID: source.FindingID}
+
+	return Envelope{
+		SchemaVersion: SchemaVersion, EventID: "evt-classify", OperationID: source.ClassificationID(subject.Repository),
+		Kind: KindClassify, Run: &run, Subject: subject, OccurredAt: source.ObservedAt, Status: StatusSucceeded, Outcome: OutcomeCompleted,
+		Reason: ClassificationReason(OutcomeCompleted), Classification: &ClassificationResult{Source: source, Disposition: observation.Unknown},
+	}
 }
 
 func TestEnvelopeEncodingLimit(t *testing.T) {

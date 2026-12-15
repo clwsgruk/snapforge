@@ -224,8 +224,9 @@ func assertFailureRecord(ht *hegel.T, got Envelope, expected Expected) {
 		want = OutcomeCancelled
 	}
 
-	if got.Outcome != want || !got.OperatorRetryAllowed || got.EligibleForStaging() || len(got.Evidence) != 0 {
-		ht.Fatalf("failure record = %s retry=%t evidence=%d, want a retryable %s without evidence", got.Outcome, got.OperatorRetryAllowed, len(got.Evidence), want)
+	wantRetry := expected.Kind != KindClassify
+	if got.Outcome != want || got.OperatorRetryAllowed != wantRetry || got.EligibleForStaging() || len(got.Evidence) != 0 {
+		ht.Fatalf("failure record = %s retry=%t evidence=%d, want %s retry=%t without evidence", got.Outcome, got.OperatorRetryAllowed, len(got.Evidence), want, wantRetry)
 	}
 
 	if got.OperationID != expected.OperationID || got.Kind != expected.Kind || *got.Run != expected.Run ||
@@ -245,7 +246,14 @@ func TestFailureRecordProperties(t *testing.T) {
 	t.Parallel()
 
 	hegel.Test(t, func(ht *hegel.T) {
-		expected := expectedFor(ht, drawEnvelope(ht, true))
+		var envelope Envelope
+		if hegel.Draw(ht, hegel.Booleans()) {
+			envelope = drawClassificationEnvelope(ht)
+		} else {
+			envelope = drawEnvelope(ht, true)
+		}
+
+		expected := expectedFor(ht, envelope)
 		text, secret := drawSecret(ht)
 		first := FailureRecord(expected, causeError(hegel.Draw(ht, hegel.Text().MaxSize(40))+" "+text))
 		second := FailureRecord(expected, nil)
