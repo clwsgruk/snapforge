@@ -3,7 +3,9 @@ package databranch
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/clwsgruk/snapforge/internal/operation"
@@ -66,43 +68,66 @@ func TestDashboardPreservesClaimRefAfterBranchRename(t *testing.T) {
 }
 
 func TestDashboardEncodingIgnoresJSONLayout(t *testing.T) {
-	_, base := readDashboardFixture(t)
-	hegel.Test(t, func(ht *hegel.T) {
-		dashboard := base
+	want, dashboard := readDashboardFixture(t)
+	checkDashboardLayout(t, want)
 
-		if hegel.Draw(ht, hegel.Booleans()) {
-			dashboard.LastScan = nil
-			dashboard.Audit = []AuditEntry{}
-		}
+	dashboard.LastScan, dashboard.Audit = nil, []AuditEntry{}
 
-		want, err := dashboard.Encode()
-		if err != nil {
-			ht.Fatalf("encode dashboard: %v", err)
-		}
+	empty, err := dashboard.Encode()
+	if err != nil {
+		t.Fatal(err)
+	}
 
-		// Render as an object in key order, with independently chosen whitespace.
-		var document map[string]json.RawMessage
-		if err := json.Unmarshal(want, &document); err != nil {
-			ht.Fatalf("read snapshot fields: %v", err)
-		}
+	checkDashboardLayout(t, empty)
+}
 
-		indent := hegel.Draw(ht, hegel.SampledFrom([]string{"", " ", "\t"}))
+func checkDashboardLayout(t *testing.T, want []byte) {
+	t.Helper()
 
+	var document map[string]json.RawMessage
+	if err := json.Unmarshal(want, &document); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, indent := range []string{"", " ", "\t"} {
 		wire, err := json.MarshalIndent(document, "", indent)
 		if err != nil {
-			ht.Fatalf("render equivalent snapshot: %v", err)
+			t.Fatal(err)
 		}
 
 		decoded, err := DecodeDashboard(wire)
 		if err != nil {
-			ht.Fatalf("decode reordered snapshot: %v", err)
+			t.Fatal(err)
 		}
 
 		got, err := decoded.Encode()
 		if err != nil || !bytes.Equal(got, want) {
-			ht.Fatalf("canonical bytes changed after decoding reordered snapshot: %v", err)
+			t.Fatalf("canonical bytes changed after decoding reordered snapshot: %v", err)
 		}
-	})
+	}
+}
+
+func TestDocumentLimitIncludesEscapingIndentationAndNewline(t *testing.T) {
+	hegel.Test(t, func(ht *hegel.T) {
+		value := []string{"é&", hegel.Draw(ht, hegel.Text())}
+
+		want, err := json.MarshalIndent(value, "", "  ")
+		if err != nil {
+			ht.Fatal(err)
+		}
+
+		want = append(want, '\n')
+		for _, delta := range []int{-1, 0, 1} {
+			got, err := encodeDocument(value, len(want)+delta, errDashboardTooLarge)
+			if delta < 0 {
+				if !errors.Is(err, errDashboardTooLarge) || got != nil {
+					ht.Fatalf("oversized document encoded %d bytes, error %v", len(got), err)
+				}
+			} else if err != nil || !bytes.Equal(got, want) {
+				ht.Fatalf("encoded %q, want %q, error %v", got, want, err)
+			}
+		}
+	}, hegel.WithTestCases(1000))
 }
 
 func TestDashboardFixtureShowsAnIncompleteScan(t *testing.T) {
@@ -208,4 +233,24 @@ func receipt(document map[string]any) map[string]any {
 
 func lastScan(document map[string]any) map[string]any {
 	return document["last_scan"].(map[string]any)
+}
+
+func TestRecordEncodingLimit(t *testing.T) {
+	for _, size := range []int{MaxRecordBytes - 1, MaxRecordBytes, MaxRecordBytes + 1} {
+		value := strings.Repeat("x", size-3) // JSON quotes and final newline.
+
+		data, err := EncodeRecord(value)
+		if size > MaxRecordBytes {
+			if !errors.Is(err, ErrInvalidRecord) || data != nil {
+				t.Fatalf("encoded oversized record of %d bytes, error %v", len(data), err)
+			}
+
+			continue
+		}
+
+		var decoded string
+		if err != nil || len(data) != size || DecodeRecord(data, &decoded) != nil || decoded != value {
+			t.Fatalf("record at %d bytes did not round-trip, error %v", size, err)
+		}
+	}
 }

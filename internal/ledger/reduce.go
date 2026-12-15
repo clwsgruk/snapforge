@@ -54,10 +54,6 @@ func (r *reduction) finish() (Change, error) {
 		if err := putRecord(r.changes, databranch.ActiveMonitorsPath, r.state.ActiveMonitors); err != nil {
 			return Change{}, err
 		}
-
-		if len(r.changes[databranch.ActiveMonitorsPath].Content) > databranch.MaxRecordBytes {
-			return Change{}, fmt.Errorf("%w: active monitor index exceeds %d bytes", databranch.ErrInvalidRecord, databranch.MaxRecordBytes)
-		}
 	}
 
 	if len(r.changes) == 0 {

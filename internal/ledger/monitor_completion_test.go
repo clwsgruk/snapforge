@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -281,5 +282,24 @@ func TestMonitorKeepsEarlierControlsAndDefersNewlyEligibleRetry(t *testing.T) {
 	visible := r.availableReviewControls([]databranch.Control{previous, requalified})
 	if !slices.Equal(visible, []databranch.Control{previous}) || !r.reviewDeferred(requalified.SubjectID) {
 		t.Fatalf("visible controls %v, deferred subjects %v", visible, r.state.ActiveMonitors)
+	}
+}
+
+func TestOversizedMonitorIndexCannotAdvanceData(t *testing.T) {
+	fake := newFakeGit()
+	p := directTestPublisher(t, fake, nil)
+	base := testBase()
+	run := operation.Run{Repository: directRepo, Workflow: operation.MonitorWorkflow, ID: 42, Attempt: 1}
+
+	other := databranch.MonitorReviews{Attempt: 1}
+	for i := range databranch.MaxRecordBytes / 128 {
+		other.Subjects = append(other.Subjects, fmt.Sprintf("op-%0125d", i))
+	}
+
+	base.ActiveMonitors = map[int64]databranch.MonitorReviews{42: {Attempt: 1}, 43: other}
+
+	sha, err := p.publishMonitorCompletions(t.Context(), base, run, []operation.Run{run}, nil)
+	if !errors.Is(err, databranch.ErrInvalidRecord) || sha != "" || len(fake.trees) != 1 || fake.patchSuccess != 0 {
+		t.Fatalf("oversized monitor index: sha=%q error=%v trees=%d ref updates=%d", sha, err, len(fake.trees), fake.patchSuccess)
 	}
 }

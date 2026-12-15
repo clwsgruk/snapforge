@@ -259,10 +259,5 @@ func (d Dashboard) Encode() ([]byte, error) {
 		return nil, err
 	}
 
-	data, err := json.MarshalIndent(d, "", "  ")
-	if err != nil {
-		return nil, fmt.Errorf("encode dashboard snapshot: %w", err)
-	}
-
-	return append(data, '\n'), nil
+	return encodeDocument(d, MaxDashboardBytes, errDashboardTooLarge)
 }

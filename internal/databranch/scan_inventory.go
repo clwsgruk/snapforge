@@ -47,16 +47,7 @@ func (p ScanInventoryPin) Encode() ([]byte, error) {
 		return nil, err
 	}
 
-	data, err := EncodeRecord(p)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(data) > MaxScanInventoryBytes {
-		return nil, fmt.Errorf("%w: oversized scan inventory", ErrInvalidRecord)
-	}
-
-	return data, nil
+	return encodeDocument(p, MaxScanInventoryBytes, ErrInvalidRecord)
 }
 
 // DecodeScanInventory checks one bounded inventory file against its run.

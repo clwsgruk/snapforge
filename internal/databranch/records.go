@@ -65,12 +65,21 @@ type MeasurementRecord struct {
 
 // EncodeRecord produces the canonical bytes used for publisher records.
 func EncodeRecord(value any) ([]byte, error) {
-	encoded, err := json.MarshalIndent(value, "", "  ")
+	return encodeDocument(value, MaxRecordBytes, ErrInvalidRecord)
+}
+
+func encodeDocument(value any, limit int, tooLarge error) ([]byte, error) {
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
-		return nil, fmt.Errorf("encode ledger record: %w", err)
+		return nil, fmt.Errorf("encode %T: %w", value, err)
 	}
 
-	return append(encoded, '\n'), nil
+	data = append(data, '\n')
+	if len(data) > limit {
+		return nil, fmt.Errorf("%w: encoded %T exceeds %d bytes", tooLarge, value, limit)
+	}
+
+	return data, nil
 }
 
 // DecodeRecord strictly decodes one bounded publisher-owned JSON document.
