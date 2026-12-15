@@ -15,8 +15,7 @@ var errSnapcraftCleanupExit = errors.New("snapcraft cleanup exited unsuccessfull
 
 // SnapBuildValidator builds a native snap with Snapcraft's LXD provider and runs declared tests.
 type SnapBuildValidator struct {
-	Runner             CommandRunner
-	RequireGuestSpread bool
+	Runner CommandRunner
 }
 
 // ID returns the stable validation profile identity.
@@ -28,8 +27,8 @@ func (v SnapBuildValidator) Preflight(ctx context.Context) error {
 }
 
 // Validate builds the snap and runs Snapcraft tests when the repository declares Spread configuration.
-func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result Result, validationErr error) {
-	result = Result{
+func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (Result, error) {
+	result := Result{
 		ValidatorID:              v.ID(),
 		Status:                   "unavailable",
 		Architecture:             input.Architecture,
@@ -55,23 +54,26 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 		return result, fmt.Errorf("resolve workflow Snapcraft project: %w", err)
 	}
 
-	guestTests := ""
-	if v.RequireGuestSpread {
-		guestTests, err = prepareGuestSpread(ctx, projectDirectory, input.OutputDir)
-		if err != nil {
-			result.Diagnostic = err.Error()
+	guestTests, err := prepareGuestSpread(ctx, projectDirectory, input.OutputDir)
+	if err != nil {
+		result.Diagnostic = err.Error()
 
+		return result, err
+	}
+
+	if guestTests != "" {
+		defer func() { _ = os.RemoveAll(guestTests) }() // The private test copy is disposable.
+
+		if err := checkTools(ctx, v.Runner, "craft.spread"); err != nil {
 			return result, err
 		}
-
-		if guestTests != "" {
-			defer func() { _ = os.RemoveAll(guestTests) }() // The private test copy is disposable.
-
-			if err := checkTools(ctx, v.Runner, "craft.spread"); err != nil {
-				return result, err
-			}
-		}
 	}
+
+	return v.buildAndTest(ctx, input, projectDirectory, guestTests, result)
+}
+
+func (v SnapBuildValidator) buildAndTest(ctx context.Context, input Input, projectDirectory, guestTests string, initial Result) (result Result, validationErr error) {
+	result = initial
 
 	projectSnap, err := os.CreateTemp(projectDirectory, ".snapforge-validation-*.snap")
 	if err != nil {
@@ -91,27 +93,13 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 		_ = os.Remove(projectSnapPath)
 	}()
 	defer func() {
-		// Cleanup needs its own deadline after a failed or cancelled build. The
-		// validation queue remains occupied until this attempt has finished.
-		cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
-		defer cancel()
-
-		clean, cleanErr := runCommand(cleanupContext, v.Runner, "snapcraft clean --use-lxd", Command{
-			Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"},
-			Directory: projectDirectory, LogPath: filepath.Join(input.OutputDir, "snapcraft-clean-final.log"),
-		})
-
+		clean, cleanErr := v.clean(ctx, projectDirectory, input.OutputDir)
 		result.Commands = append(result.Commands, clean)
-		if cleanErr != nil || clean.ExitCode != 0 {
-			// A failed cleanup is operational even when the build was rejected.
-			// Keep the rejection for diagnostics without exposing it as the
-			// returned error category used by remediation routing.
-			validationDiagnostic := fmt.Sprint(validationErr)
-			if cleanErr != nil {
-				validationErr = fmt.Errorf("snapcraft cleanup: %w (validation error: %s)", cleanErr, validationDiagnostic)
-			} else {
-				validationErr = fmt.Errorf("%w: status %d (validation error: %s)", errSnapcraftCleanupExit, clean.ExitCode, validationDiagnostic)
-			}
+
+		if cleanErr != nil {
+			// A cleanup failure is operational even if the candidate was rejected.
+			diagnostic := fmt.Sprint(validationErr)
+			validationErr = fmt.Errorf("%w (validation error: %s)", cleanErr, diagnostic)
 		}
 	}()
 
@@ -134,20 +122,17 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 		return result, err
 	}
 
-	test, err := v.spreadCommand(projectDirectory, input.OutputDir, guestTests, snapOutput)
-	if err != nil {
-		result.Diagnostic = err.Error()
+	if guestTests != "" {
+		if err := stageGuestSpreadArtifact(guestTests, snapOutput); err != nil {
+			result.Diagnostic = err.Error()
 
-		return result, err
-	}
-
-	if test.Name != "" {
-		name := "snapcraft test"
-		if v.RequireGuestSpread {
-			name = "Spread in isolated LXD guests"
+			return result, err
 		}
 
-		evidence, runErr := runCommand(ctx, v.Runner, name, test)
+		evidence, runErr := runCommand(ctx, v.Runner, "Spread in isolated LXD guests", Command{
+			Name: "craft.spread", Arguments: []string{"craft:"}, Directory: guestTests,
+			LogPath: filepath.Join(input.OutputDir, "snapcraft-test.log"),
+		})
 
 		result.Commands = append(result.Commands, evidence)
 		if runErr != nil || evidence.ExitCode != 0 {
@@ -162,33 +147,23 @@ func (v SnapBuildValidator) Validate(ctx context.Context, input Input) (result R
 	return result, nil
 }
 
-func (v SnapBuildValidator) spreadCommand(project, output, guestTests, snap string) (Command, error) {
-	if v.RequireGuestSpread {
-		if guestTests == "" {
-			return Command{}, nil
-		}
+func (v SnapBuildValidator) clean(ctx context.Context, project, output string) (CommandResult, error) {
+	// Cleanup needs its own deadline after a failed or cancelled build. The
+	// validation queue remains occupied until this attempt has finished.
+	cleanupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+	defer cancel()
 
-		if err := stageGuestSpreadArtifact(guestTests, snap); err != nil {
-			return Command{}, err
-		}
-
-		return Command{
-			Name: "craft.spread", Arguments: []string{"craft:"}, Directory: guestTests,
-			LogPath: filepath.Join(output, "snapcraft-test.log"),
-		}, nil
+	clean, cleanErr := runCommand(cleanupContext, v.Runner, "snapcraft clean --use-lxd", Command{
+		Name: "snapcraft", Arguments: []string{"clean", "--use-lxd"},
+		Directory: project, LogPath: filepath.Join(output, "snapcraft-clean-final.log"),
+	})
+	if cleanErr != nil {
+		return clean, fmt.Errorf("snapcraft cleanup: %w", cleanErr)
 	}
 
-	_, err := os.Stat(filepath.Join(project, "spread.yaml"))
-	if errors.Is(err, os.ErrNotExist) {
-		return Command{}, nil
+	if clean.ExitCode != 0 {
+		return clean, fmt.Errorf("%w: status %d", errSnapcraftCleanupExit, clean.ExitCode)
 	}
 
-	if err != nil {
-		return Command{}, fmt.Errorf("discover Spread configuration: %w", err)
-	}
-
-	return Command{
-		Name: "snapcraft", Arguments: []string{"test"}, Directory: project,
-		LogPath: filepath.Join(output, "snapcraft-test.log"),
-	}, nil
+	return clean, nil
 }

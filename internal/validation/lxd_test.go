@@ -18,7 +18,10 @@ func TestGuestReportBindsBaseTreeAndPatch(t *testing.T) {
 
 		tree := hegel.Draw(ht, hegel.FromRegex(`[0-9a-f]{40}`, true))
 		if tree == base {
-			tree = operation.PayloadDigest([]byte(base))[7:47]
+			tree = "0" + base[1:]
+			if base[0] == '0' {
+				tree = "1" + base[1:]
+			}
 		}
 
 		patch := operation.PayloadDigest(hegel.Draw(ht, hegel.Binary(0, 256)))

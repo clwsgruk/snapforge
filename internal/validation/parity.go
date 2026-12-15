@@ -7,7 +7,7 @@ func NewParity() (*Registry, error) {
 	return New(
 		WorkflowValidator{Runner: runner},
 		ArchitectureValidator{},
-		SnapBuildValidator{Runner: runner, RequireGuestSpread: true},
+		SnapBuildValidator{Runner: runner},
 		DesktopEntryValidator{Runner: runner},
 	)
 }

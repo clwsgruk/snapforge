@@ -110,7 +110,7 @@ func TestWorkflowValidationDoesNotAcceptNativeBuildOrDeletedWorkflow(t *testing.
 			runner := &projectRunner{exit: test.exit, failCommand: "actionlint"}
 
 			result, err := (WorkflowValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: root, OutputDir: output, WorkflowPath: ".github/workflows/build.yml", RequiredValidators: []string{"github-workflow"}})
-			if (err == nil) != test.passed || (result.Status == "passed") != test.passed {
+			if IsRejected(err) == test.passed || (err == nil) != test.passed || (result.Status == "passed") != test.passed {
 				t.Fatalf("result=%+v err=%v", result, err)
 			}
 
@@ -127,7 +127,7 @@ func TestArchitectureValidationChecksActualConflict(t *testing.T) {
 		passed              bool
 	}{
 		{name: "conflicting-argument", project: "architectures: [amd64]\n", step: "run: snapcraft pack --build-on amd64"},
-		{name: "conflicting-input", project: "architectures: [amd64]\n", step: "uses: snapcrafters/ci/release@main\n        with:\n          build-on: amd64"},
+		{name: "conflicting-input", project: "architectures: [amd64]\n", step: "uses: snapcore/action-build@v1\n        with:\n          build-on: amd64"},
 		{name: "opaque-external-command", project: "architectures: [amd64]\n", step: "uses: snapcrafters/ci/release@main"},
 		{name: "removed-project-list", project: "name: example\n", step: "run: snapcraft pack --build-on amd64", passed: true},
 		{name: "removed-command-flag", project: "architectures: [amd64]\n", step: "run: snapcraft pack", passed: true},
@@ -138,7 +138,15 @@ func TestArchitectureValidationChecksActualConflict(t *testing.T) {
 			writeProject(t, root, ".github/workflows/build.yml", "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - "+test.step+"\n")
 
 			result, err := (ArchitectureValidator{}).Validate(t.Context(), Input{Workspace: root, RequiredValidators: []string{"snapcraft-architecture"}})
-			if (err == nil) != test.passed || (result.Status == "passed") != test.passed {
+			if test.name == "opaque-external-command" {
+				if !errors.Is(err, errExternalBuildArguments) || IsRejected(err) || result.Status != "failed" {
+					t.Fatalf("external command result=%+v err=%v", result, err)
+				}
+
+				return
+			}
+
+			if IsRejected(err) == test.passed || (err == nil) != test.passed || (result.Status == "passed") != test.passed {
 				t.Fatalf("result=%+v err=%v", result, err)
 			}
 		})
@@ -162,7 +170,7 @@ func TestDesktopValidationChecksBuiltFilesAndRejectsMissingEvidence(t *testing.T
 			runner := &projectRunner{desktop: test.desktop, exit: test.exit, failCommand: "desktop-file-validate"}
 
 			result, err := (DesktopEntryValidator{Runner: runner}).Validate(t.Context(), Input{Workspace: t.TempDir(), OutputDir: t.TempDir(), RequiredValidators: []string{"desktop-entry"}})
-			if (err == nil) != test.passed || (result.Status == "passed") != test.passed {
+			if IsRejected(err) == test.passed || (err == nil) != test.passed || (result.Status == "passed") != test.passed {
 				t.Fatalf("result=%+v err=%v", result, err)
 			}
 

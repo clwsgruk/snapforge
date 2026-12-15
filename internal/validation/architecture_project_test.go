@@ -66,14 +66,14 @@ func TestArchitectureValidatesSelectedProject(t *testing.T) {
 				}
 			}
 
-			writeArchitectureFixture(t, workspace, ".github/workflows/build.yaml", workflow)
+			writeProject(t, workspace, ".github/workflows/build.yaml", workflow)
 
 			if tc.rootConfig != "" {
-				writeArchitectureFixture(t, workspace, "snapcraft.yaml", tc.rootConfig)
+				writeProject(t, workspace, "snapcraft.yaml", tc.rootConfig)
 			}
 
 			if tc.selectedConfig != "" {
-				writeArchitectureFixture(t, workspace, filepath.Join(tc.selectedRoot, "snapcraft.yaml"), tc.selectedConfig)
+				writeProject(t, workspace, filepath.Join(tc.selectedRoot, "snapcraft.yaml"), tc.selectedConfig)
 			}
 
 			result, err := (ArchitectureValidator{}).Validate(t.Context(), Input{Workspace: workspace, WorkflowPath: ".github/workflows/build.yaml", RequiredValidators: []string{"snapcraft-architecture"}})
@@ -94,21 +94,5 @@ func TestArchitectureValidatesSelectedProject(t *testing.T) {
 				t.Errorf("unexpected error: %v", err)
 			}
 		})
-	}
-}
-
-func writeArchitectureFixture(t *testing.T, workspace, name, contents string) {
-	t.Helper()
-
-	path := filepath.Join(workspace, name)
-
-	err := os.MkdirAll(filepath.Dir(path), 0o750)
-	if err != nil {
-		t.Fatalf("MkdirAll(fixture parent) failed: %v", err)
-	}
-
-	err = os.WriteFile(path, []byte(contents), 0o640)
-	if err != nil {
-		t.Fatalf("WriteFile(%s) failed: %v", name, err)
 	}
 }
