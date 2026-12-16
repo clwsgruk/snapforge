@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-16T20:04:20.036580834Z",
+  "generated_at": "2026-12-16T20:06:49.622244982Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -23004,15 +23004,32 @@
     {
       "id": "op-classify-e5c1ffb1337993c64229c5ca4ff2c7df",
       "kind": "classify",
-      "status": "pending",
+      "status": "failed",
+      "outcome": "worker-error",
+      "reason": "The classification worker did not produce a usable verdict.",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6"
       },
       "created_at": "2026-12-16T20:03:35Z",
-      "updated_at": "2026-12-16T20:03:35Z",
+      "updated_at": "2026-12-16T20:06:07.501466615Z",
+      "completed_at": "2026-12-16T20:06:07.501466615Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "failure",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49891543762,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-16T20:06:07.501466615Z",
+          "completed_at": "2026-12-16T20:06:07.501466615Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -41123,6 +41140,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49891543762/attempts/1"
+    },
+    {
+      "event_id": "evt-e2638968e7acccf4d4684b5b77aa2cf6",
+      "recorded_at": "2026-12-16T20:06:49.622244982Z",
+      "operation_id": "op-classify-e5c1ffb1337993c64229c5ca4ff2c7df",
+      "kind": "classify",
+      "action": "classify.failed",
+      "repository": "snapcrafters/get-iplayer",
+      "actor": "github-actions[bot]",
+      "status": "failed",
+      "outcome": "worker-error",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49891543762,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49891543762/attempts/1",
+      "reason": "The classification worker did not produce a usable verdict."
     }
   ]
 }

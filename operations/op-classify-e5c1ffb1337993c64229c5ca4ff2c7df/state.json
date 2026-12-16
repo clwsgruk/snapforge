@@ -3,15 +3,32 @@
   "operation": {
     "id": "op-classify-e5c1ffb1337993c64229c5ca4ff2c7df",
     "kind": "classify",
-    "status": "pending",
+    "status": "failed",
+    "outcome": "worker-error",
+    "reason": "The classification worker did not produce a usable verdict.",
     "subject": {
       "repository": "snapcrafters/get-iplayer",
       "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6"
     },
     "created_at": "2026-12-16T20:03:35Z",
-    "updated_at": "2026-12-16T20:03:35Z",
+    "updated_at": "2026-12-16T20:06:07.501466615Z",
+    "completed_at": "2026-12-16T20:06:07.501466615Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "failure",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49891543762,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-16T20:06:07.501466615Z",
+        "completed_at": "2026-12-16T20:06:07.501466615Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -34,5 +51,14 @@
       "evidence_digest": "sha256:f311692f751a840d85ea7243bf945b416c3b4ca3852b18a66a065a1ccf16f1a3"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-e2638968e7acccf4d4684b5b77aa2cf6",
+      "payload_digest": "sha256:a83b3178406cb6f9ef4ab35ce756b7e1f6f51c1fa48c66d0f85de7b3e0b6e106",
+      "occurred_at": "2026-12-16T20:06:07.501466615Z",
+      "status": "failed",
+      "outcome": "worker-error"
+    }
+  ],
+  "terminal_event_id": "evt-e2638968e7acccf4d4684b5b77aa2cf6"
 }

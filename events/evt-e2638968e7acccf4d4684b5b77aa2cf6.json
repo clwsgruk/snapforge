@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-e2638968e7acccf4d4684b5b77aa2cf6",
+  "payload_digest": "sha256:a83b3178406cb6f9ef4ab35ce756b7e1f6f51c1fa48c66d0f85de7b3e0b6e106",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-e2638968e7acccf4d4684b5b77aa2cf6",
+    "recorded_at": "2026-12-16T20:06:49.622244982Z",
+    "operation_id": "op-classify-e5c1ffb1337993c64229c5ca4ff2c7df",
+    "kind": "classify",
+    "action": "classify.failed",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "failed",
+    "outcome": "worker-error",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49891543762,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49891543762/attempts/1",
+    "reason": "The classification worker did not produce a usable verdict."
+  }
+}
