@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-16T20:06:49.622244982Z",
+  "generated_at": "2026-12-16T20:07:35.315082381Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -15892,6 +15892,38 @@
       }
     },
     {
+      "id": "op-auto-apply-8b844af2eda39d04f3cbcb5e4fc82e7f",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-e15cb69eba161fb2e525646979f38fcc",
+        "action_id": "action-scan-779686b7aeb2b51ead8554b605113cac"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49891543762"
+      },
+      "request_id": "req-auto-8b844af2eda39d04f3cbcb5e4fc82e7f",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-779686b7aeb2b51ead8554b605113cac",
+        "expected_binding": "sha256:779686b7aeb2b51ead8554b605113cac2c9bb8aefb593f74913a5efb73ef19fd"
+      },
+      "created_at": "2026-12-16T20:07:35.315082381Z",
+      "updated_at": "2026-12-16T20:07:35.315082381Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49891543762,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-8cd0571314f9d841331a53b4d3188f45",
       "kind": "apply",
       "status": "succeeded",
@@ -18196,6 +18228,38 @@
       }
     },
     {
+      "id": "op-auto-apply-c38165af5d2ce00e4c780ccd823536cf",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/arduino",
+        "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e",
+        "action_id": "action-scan-09aa174a217d508581478a902ad8e4e3"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49891543762"
+      },
+      "request_id": "req-auto-c38165af5d2ce00e4c780ccd823536cf",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-09aa174a217d508581478a902ad8e4e3",
+        "expected_binding": "sha256:09aa174a217d508581478a902ad8e4e333b59cf7d8585cd0007b331a94b43c16"
+      },
+      "created_at": "2026-12-16T20:07:35.315082381Z",
+      "updated_at": "2026-12-16T20:07:35.315082381Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49891543762,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-c514e73c277a2d1a15bfe24f15ae9747",
       "kind": "apply",
       "status": "succeeded",
@@ -18969,6 +19033,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-d6705d675c971c6113ac45d570e41c34",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+        "action_id": "action-scan-7520258c20bd5900d7d6fc2fcbb0d185"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-49891543762"
+      },
+      "request_id": "req-auto-d6705d675c971c6113ac45d570e41c34",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-7520258c20bd5900d7d6fc2fcbb0d185",
+        "expected_binding": "sha256:7520258c20bd5900d7d6fc2fcbb0d1856cb8516a86f02a7ae29cc2d37e265f4e"
+      },
+      "created_at": "2026-12-16T20:07:35.315082381Z",
+      "updated_at": "2026-12-16T20:07:35.315082381Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49891543762,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -28411,7 +28507,9 @@
       "operation_id": "op-scan-49891543762",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 4.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-c38165af5d2ce00e4c780ccd823536cf",
+      "submitted_at": "2026-12-16T20:07:35.315082381Z",
       "binding_hash": "sha256:09aa174a217d508581478a902ad8e4e333b59cf7d8585cd0007b331a94b43c16",
       "created_at": "2026-12-06T20:01:29Z",
       "evidence_stale": false,
@@ -30564,7 +30662,9 @@
       "operation_id": "op-scan-49891543762",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-d6705d675c971c6113ac45d570e41c34",
+      "submitted_at": "2026-12-16T20:07:35.315082381Z",
       "binding_hash": "sha256:7520258c20bd5900d7d6fc2fcbb0d1856cb8516a86f02a7ae29cc2d37e265f4e",
       "created_at": "2026-12-09T21:00:55Z",
       "evidence_stale": false,
@@ -30680,7 +30780,9 @@
       "operation_id": "op-scan-49891543762",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-8b844af2eda39d04f3cbcb5e4fc82e7f",
+      "submitted_at": "2026-12-16T20:07:35.315082381Z",
       "binding_hash": "sha256:779686b7aeb2b51ead8554b605113cac2c9bb8aefb593f74913a5efb73ef19fd",
       "created_at": "2026-12-11T09:46:50Z",
       "evidence_stale": false,
