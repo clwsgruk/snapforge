@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-5df9f7e9ba58291c9bc22b3119fa5e43",
+  "payload_digest": "sha256:a29e683cc4c4edbe124470acfda831f30e06865c3273e6a398dbc507777391bf",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-5df9f7e9ba58291c9bc22b3119fa5e43",
+    "recorded_at": "2026-12-16T06:02:56.10360337Z",
+    "operation_id": "op-auto-apply-f9b19be3188e8b8cb877001dbd8ad0d5",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/arduino",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-f9b19be3188e8b8cb877001dbd8ad0d5",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49730624964,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49730624964/attempts/1",
+    "reason": "rerun requested for failed attempt 1"
+  }
+}
