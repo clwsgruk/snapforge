@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-16T12:05:18.392405184Z",
+  "generated_at": "2026-12-16T12:06:43.910231107Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -20350,7 +20350,9 @@
     {
       "id": "op-auto-apply-fdf144588fc8fc9ce92ae7390101521e",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 24",
       "subject": {
         "repository": "snapcrafters/ffmpeg-2404-sdk",
         "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
@@ -20366,9 +20368,37 @@
         "expected_binding": "sha256:0d515f8875ee2c6a30cf38fd7bc88c7bac999d24cd9b50e8e8ab7e86266a8ec1"
       },
       "created_at": "2026-12-16T12:05:18.392405184Z",
-      "updated_at": "2026-12-16T12:05:18.392405184Z",
+      "updated_at": "2026-12-16T12:06:02.363916975Z",
+      "completed_at": "2026-12-16T12:06:02.363916975Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 49791646350,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-16T12:06:02.363916975Z",
+          "completed_at": "2026-12-16T12:06:02.363916975Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/ffmpeg-2404-sdk",
+          "url": "https://github.com/snapcrafters/ffmpeg-2404-sdk/actions/runs/48385443604/attempts/24",
+          "target_run": {
+            "repository": "snapcrafters/ffmpeg-2404-sdk",
+            "run_id": 48385443604,
+            "run_attempt": 24
+          },
+          "recorded_at": "2026-12-16T12:06:02.363916975Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -28192,7 +28222,7 @@
       "operation_id": "op-scan-49791646350",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-fdf144588fc8fc9ce92ae7390101521e",
       "submitted_at": "2026-12-16T12:05:18.392405184Z",
       "binding_hash": "sha256:0d515f8875ee2c6a30cf38fd7bc88c7bac999d24cd9b50e8e8ab7e86266a8ec1",
@@ -40653,6 +40683,26 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/49791646350/attempts/1"
+    },
+    {
+      "event_id": "evt-7467f0e0ceb20fa32464a803dfa2323f",
+      "recorded_at": "2026-12-16T12:06:43.910231107Z",
+      "operation_id": "op-auto-apply-fdf144588fc8fc9ce92ae7390101521e",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-fdf144588fc8fc9ce92ae7390101521e",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 49791646350,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/49791646350/attempts/1",
+      "reason": "rerun requested for failed attempt 24"
     }
   ]
 }
