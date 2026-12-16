@@ -1,0 +1,32 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49730624964,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-f9b19be3188e8b8cb877001dbd8ad0d5",
+        "repository": "snapcrafters/arduino",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-380e967654754d6aa20be0a044b05b86",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
