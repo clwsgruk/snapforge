@@ -1,0 +1,36 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-auto-apply-1ae025756698a5f33798c9ee948e1aad",
+    "kind": "apply",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/mattermost-desktop",
+      "finding_id": "finding-bc0e79e99e2701d414e004e6710b9e8c",
+      "action_id": "action-scan-7ab810e52f065d9b08055588148a59f9"
+    },
+    "lineage": {
+      "parent_operation_id": "op-scan-50168020867"
+    },
+    "request_id": "req-auto-1ae025756698a5f33798c9ee948e1aad",
+    "intent": {
+      "action": "notify",
+      "subject_id": "action-scan-7ab810e52f065d9b08055588148a59f9",
+      "expected_binding": "sha256:7ab810e52f065d9b08055588148a59f9baeb3d305f51c26fd694437858b558b1"
+    },
+    "created_at": "2026-12-17T22:05:04.073500918Z",
+    "updated_at": "2026-12-17T22:05:04.073500918Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50168020867,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    }
+  },
+  "events": []
+}
