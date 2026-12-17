@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-558bac393afa34f7fc12c23db3633804",
+  "payload_digest": "sha256:793f142a8f1202a1334b55b1a24d0868d631ca491e284156b23edaeaa5f44571",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-558bac393afa34f7fc12c23db3633804",
+    "recorded_at": "2026-12-17T00:09:30.924227548Z",
+    "operation_id": "op-classify-be447ddacc8cb47d2901f6177d3fc418",
+    "kind": "classify",
+    "action": "classify.failed",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "failed",
+    "outcome": "stale-binding",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49937148329,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49937148329/attempts/1",
+    "reason": "The classification reservation no longer matches the current failed attempt and policy."
+  }
+}
