@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-c313aaeaa399ee9de99f517661c5f2cb",
+  "payload_digest": "sha256:031531ef30f7acff2f68b5ad1cc4aa16b53aed686813e3e85b42a6b450dda8e1",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-c313aaeaa399ee9de99f517661c5f2cb",
+    "recorded_at": "2026-12-17T04:09:04.877944285Z",
+    "operation_id": "op-auto-apply-8da289443fa5bfda418187faf22d1678",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-8da289443fa5bfda418187faf22d1678",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49972229189,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49972229189/attempts/1",
+    "reason": "rerun requested for failed attempt 1"
+  }
+}
