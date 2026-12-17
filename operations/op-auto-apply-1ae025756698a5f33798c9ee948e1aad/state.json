@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-1ae025756698a5f33798c9ee948e1aad",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/mattermost-desktop",
       "finding_id": "finding-bc0e79e99e2701d414e004e6710b9e8c",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:7ab810e52f065d9b08055588148a59f9baeb3d305f51c26fd694437858b558b1"
     },
     "created_at": "2026-12-17T22:05:04.073500918Z",
-    "updated_at": "2026-12-17T22:05:04.073500918Z",
+    "updated_at": "2026-12-17T22:05:41.366091504Z",
+    "completed_at": "2026-12-17T22:05:41.366091504Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50168020867,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-17T22:05:41.366091504Z",
+        "completed_at": "2026-12-17T22:05:41.366091504Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/mattermost-desktop",
+        "url": "https://github.com/snapcrafters/mattermost-desktop/issues/190",
+        "number": 190,
+        "recorded_at": "2026-12-17T22:05:41.366091504Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-9e7b0bdd3557336e16385d5b9327c05f",
+      "payload_digest": "sha256:c79064ad1278fdc998013eaebd1ee9f5beace92956f3104cb35950a6b45ad92c",
+      "occurred_at": "2026-12-17T22:05:41.366091504Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-9e7b0bdd3557336e16385d5b9327c05f"
 }

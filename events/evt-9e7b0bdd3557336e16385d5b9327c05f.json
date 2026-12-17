@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-9e7b0bdd3557336e16385d5b9327c05f",
+  "payload_digest": "sha256:c79064ad1278fdc998013eaebd1ee9f5beace92956f3104cb35950a6b45ad92c",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-9e7b0bdd3557336e16385d5b9327c05f",
+    "recorded_at": "2026-12-17T22:06:22.050264352Z",
+    "operation_id": "op-auto-apply-1ae025756698a5f33798c9ee948e1aad",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/mattermost-desktop",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-1ae025756698a5f33798c9ee948e1aad",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50168020867,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/50168020867/attempts/1",
+    "reason": "FYI comment posted after cooldown and participation checks"
+  }
+}
