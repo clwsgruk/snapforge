@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-97b879bfe58036fcba30463611e7e8bf",
+  "payload_digest": "sha256:de35bb05f3f3946fd5abdcfb207063576ff1b7f7cebfffa2258dfdb804e8fc70",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-97b879bfe58036fcba30463611e7e8bf",
+    "recorded_at": "2026-12-17T04:06:51.894111013Z",
+    "operation_id": "op-classify-5a4b447ac8db5b78ba0a0742e933c151",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/get-iplayer",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 49972229189,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/49972229189/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}

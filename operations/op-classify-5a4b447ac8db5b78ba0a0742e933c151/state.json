@@ -3,15 +3,56 @@
   "operation": {
     "id": "op-classify-5a4b447ac8db5b78ba0a0742e933c151",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/get-iplayer",
       "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6"
     },
     "created_at": "2026-12-17T04:03:14Z",
-    "updated_at": "2026-12-17T04:03:14Z",
+    "updated_at": "2026-12-17T04:06:13.362902286Z",
+    "completed_at": "2026-12-17T04:06:13.362902286Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 49972229189,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-17T04:06:13.362902286Z",
+        "completed_at": "2026-12-17T04:06:13.362902286Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-97b879bfe58036fcba30463611e7e8bf",
+        "member": "public/job-153742472575-prompt.txt",
+        "ref": {
+          "name": "job-153742472575-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 15162,
+          "digest": "sha256:e465a4ac86291e1f6ed96e85434812ba8d455dc74562f777c929f2c473e8c74c"
+        }
+      },
+      {
+        "event_id": "evt-97b879bfe58036fcba30463611e7e8bf",
+        "member": "public/job-153742472575-session.json",
+        "ref": {
+          "name": "job-153742472575-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 7257,
+          "digest": "sha256:79684616d52beabf9e9b26423e7e9feee33285183b81a866cd130c69657eba35"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +73,32 @@
       "head_sha": "7353b387864784642d9925b29b0ad826d1f3d2e6",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:f311692f751a840d85ea7243bf945b416c3b4ca3852b18a66a065a1ccf16f1a3"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6",
+        "observation_ref": "scan:scan-49972229189:snapcrafters/get-iplayer",
+        "observed_at": "2026-12-17T04:02:05Z",
+        "assessment_id": "classification-6eeecda7446daf73de2403f21a325233",
+        "policy_revision": "triage-v23",
+        "run_id": 49888409160,
+        "run_attempt": 1,
+        "head_sha": "7353b387864784642d9925b29b0ad826d1f3d2e6",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:f311692f751a840d85ea7243bf945b416c3b4ca3852b18a66a065a1ccf16f1a3"
+      },
+      "disposition": "transient",
+      "confidence": 0.8
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-97b879bfe58036fcba30463611e7e8bf",
+      "payload_digest": "sha256:de35bb05f3f3946fd5abdcfb207063576ff1b7f7cebfffa2258dfdb804e8fc70",
+      "occurred_at": "2026-12-17T04:06:13.362902286Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-97b879bfe58036fcba30463611e7e8bf"
 }
