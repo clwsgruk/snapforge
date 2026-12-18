@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-18T19:02:37.197127171Z",
+  "generated_at": "2026-12-18T19:03:30.334901041Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -18834,7 +18834,9 @@
     {
       "id": "op-auto-apply-b6dfb6638141624acca7a60890f21abc",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 1",
       "subject": {
         "repository": "snapcrafters/arduino",
         "finding_id": "finding-acc91edc8dc90602c2e11e5a9b04421e",
@@ -18850,9 +18852,37 @@
         "expected_binding": "sha256:f368db5e456b4417cb1ae55c16f226f77dc13eb4650c5d19ebb59c221935f027"
       },
       "created_at": "2026-12-18T18:59:15.464692793Z",
-      "updated_at": "2026-12-18T18:59:15.464692793Z",
+      "updated_at": "2026-12-18T19:00:07.180437989Z",
+      "completed_at": "2026-12-18T19:00:07.180437989Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50365621139,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-18T19:00:07.180437989Z",
+          "completed_at": "2026-12-18T19:00:07.180437989Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/arduino",
+          "url": "https://github.com/snapcrafters/arduino/actions/runs/50333410270/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/arduino",
+            "run_id": 50333410270,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-18T19:00:07.180437989Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -35928,7 +35958,7 @@
       "operation_id": "op-scan-50365621139",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 4.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-b6dfb6638141624acca7a60890f21abc",
       "submitted_at": "2026-12-18T18:59:15.464692793Z",
       "binding_hash": "sha256:f368db5e456b4417cb1ae55c16f226f77dc13eb4650c5d19ebb59c221935f027",
@@ -44832,6 +44862,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50365621139/attempts/1",
       "reason": "FYI comment posted after cooldown and participation checks"
+    },
+    {
+      "event_id": "evt-134131194b648feb95810230bc0bed35",
+      "recorded_at": "2026-12-18T19:03:30.334901041Z",
+      "operation_id": "op-auto-apply-b6dfb6638141624acca7a60890f21abc",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/arduino",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-b6dfb6638141624acca7a60890f21abc",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50365621139,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50365621139/attempts/1",
+      "reason": "rerun requested for failed attempt 1"
     }
   ]
 }
