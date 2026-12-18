@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-f0b7cfeae0f4cb4c496794a7fd7cad4c",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 2",
     "subject": {
       "repository": "snapcrafters/webkitgtk-sdk",
       "finding_id": "finding-108d70a8d7078e209928ce412b2eb183",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:82aff47f657085062d7847491b1a86b4f9ae0c420e812e4d317fdf88c3d967af"
     },
     "created_at": "2026-12-18T22:04:50.592642262Z",
-    "updated_at": "2026-12-18T22:04:50.592642262Z",
+    "updated_at": "2026-12-18T22:05:39.158582085Z",
+    "completed_at": "2026-12-18T22:05:39.158582085Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50397364794,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-18T22:05:39.158582085Z",
+        "completed_at": "2026-12-18T22:05:39.158582085Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "url": "https://github.com/snapcrafters/webkitgtk-sdk/actions/runs/50332667918/attempts/2",
+        "target_run": {
+          "repository": "snapcrafters/webkitgtk-sdk",
+          "run_id": 50332667918,
+          "run_attempt": 2
+        },
+        "recorded_at": "2026-12-18T22:05:39.158582085Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-cf3f0021faefa762cb589c6873d4b85c",
+      "payload_digest": "sha256:0b9f2d6794d866a545ed437cb010728b679784391510064d003798ff8cfea527",
+      "occurred_at": "2026-12-18T22:05:39.158582085Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-cf3f0021faefa762cb589c6873d4b85c"
 }
