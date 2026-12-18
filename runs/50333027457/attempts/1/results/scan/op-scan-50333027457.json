@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 17242824060,
+    "payload_digest": "sha256:6971951c9b0d5adcd35e85b24b8d3ecf9aef3c41e5490505628fce58ee13933f",
+    "operation_id": "op-scan-50333027457",
+    "phase": "scan",
+    "run_id": 50333027457,
+    "run_attempt": 1
+  },
+  "event_id": "evt-3953674ed7ea575059ae06339f6d8353",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-1a4b1b61bec13f8a1894096e6ab35c60",
+        "repository": "snapcrafters/luanti",
+        "route": "classify"
+      }
+    ]
+  }
+}
