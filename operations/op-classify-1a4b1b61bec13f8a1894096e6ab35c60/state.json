@@ -3,15 +3,67 @@
   "operation": {
     "id": "op-classify-1a4b1b61bec13f8a1894096e6ab35c60",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/luanti",
       "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a"
     },
     "created_at": "2026-12-18T16:03:28Z",
-    "updated_at": "2026-12-18T16:03:28Z",
+    "updated_at": "2026-12-18T16:10:35.41103303Z",
+    "completed_at": "2026-12-18T16:10:35.41103303Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50333027457,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-18T16:10:35.41103303Z",
+        "completed_at": "2026-12-18T16:10:35.41103303Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+        "member": "public/job-155264825372-prompt.txt",
+        "ref": {
+          "name": "job-155264825372-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 15088,
+          "digest": "sha256:26057d19867f86ceae6f9fcc14e85b699106b8764bf749c998844678751d225b"
+        }
+      },
+      {
+        "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+        "member": "public/job-155264825372-session.json",
+        "ref": {
+          "name": "job-155264825372-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 1159,
+          "digest": "sha256:16cf9bc84451672ff477e9af5f2f05c2cc9f4055a007a7f15ac8ada2ca6d281c"
+        }
+      },
+      {
+        "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+        "member": "public/job-155264825372-retry-session.json",
+        "ref": {
+          "name": "job-155264825372-retry-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 4943,
+          "digest": "sha256:5ca97bd428a5bf64ede21194d9896a5e131c5e543610b3c767d8f6873313b631"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +84,32 @@
       "head_sha": "d6341f3dd55a63d70d9bae48da79098f6453fe9a",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:e0a989420c14d46191337c6205127e0012934f073485b652f4ad2c5f047beaad"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a",
+        "observation_ref": "scan:scan-50333027457:snapcrafters/luanti",
+        "observed_at": "2026-12-18T16:02:29Z",
+        "assessment_id": "classification-f5b0db24eda9b9d3e59fe82901212a5c",
+        "policy_revision": "triage-v23",
+        "run_id": 50332852920,
+        "run_attempt": 1,
+        "head_sha": "d6341f3dd55a63d70d9bae48da79098f6453fe9a",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:e0a989420c14d46191337c6205127e0012934f073485b652f4ad2c5f047beaad"
+      },
+      "disposition": "unknown",
+      "confidence": 0
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+      "payload_digest": "sha256:6b3abc087eb9260710169359b0064ec7f6d610fc08aacaa23c645e7fa2c0dcf7",
+      "occurred_at": "2026-12-18T16:10:35.41103303Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-14e20bd2c633880e158ba10cfb850046"
 }

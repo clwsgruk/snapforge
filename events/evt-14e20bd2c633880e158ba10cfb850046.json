@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+  "payload_digest": "sha256:6b3abc087eb9260710169359b0064ec7f6d610fc08aacaa23c645e7fa2c0dcf7",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-14e20bd2c633880e158ba10cfb850046",
+    "recorded_at": "2026-12-18T16:11:20.182334957Z",
+    "operation_id": "op-classify-1a4b1b61bec13f8a1894096e6ab35c60",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/luanti",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50333027457,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/50333027457/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
