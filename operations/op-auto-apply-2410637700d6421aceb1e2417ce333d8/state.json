@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-2410637700d6421aceb1e2417ce333d8",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 1",
     "subject": {
       "repository": "snapcrafters/android-studio-canary",
       "finding_id": "finding-d4d9bf68667e05a61ac528cdb24a12d0",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:caab822a9ee687f0355ba1af80f8bf788d141ca0e825981a8324bd3ac2fe9f61"
     },
     "created_at": "2026-12-18T23:46:24.960635156Z",
-    "updated_at": "2026-12-18T23:46:24.960635156Z",
+    "updated_at": "2026-12-18T23:47:13.09951693Z",
+    "completed_at": "2026-12-18T23:47:13.09951693Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50412415473,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-18T23:47:13.09951693Z",
+        "completed_at": "2026-12-18T23:47:13.09951693Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/android-studio-canary",
+        "url": "https://github.com/snapcrafters/android-studio-canary/actions/runs/50333394236/attempts/1",
+        "target_run": {
+          "repository": "snapcrafters/android-studio-canary",
+          "run_id": 50333394236,
+          "run_attempt": 1
+        },
+        "recorded_at": "2026-12-18T23:47:13.09951693Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-515f47598332e65cac9c1049916c313d",
+      "payload_digest": "sha256:45700976123a1b65c30246bf4f2b782a70ff618948e72d91f38784de3cb79420",
+      "occurred_at": "2026-12-18T23:47:13.09951693Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-515f47598332e65cac9c1049916c313d"
 }
