@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-19T08:07:56.288321797Z",
+  "generated_at": "2026-12-19T08:08:46.725022503Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -14114,7 +14114,9 @@
     {
       "id": "op-auto-apply-5f845cced1ef30594b25b68161752181",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 2",
       "subject": {
         "repository": "snapcrafters/android-studio-canary",
         "finding_id": "finding-d4d9bf68667e05a61ac528cdb24a12d0",
@@ -14130,9 +14132,37 @@
         "expected_binding": "sha256:c4b81c76f7f479c14c8700ed0bbd23b050078741be316eeb5900a717fedec70d"
       },
       "created_at": "2026-12-19T08:05:36.739311025Z",
-      "updated_at": "2026-12-19T08:05:36.739311025Z",
+      "updated_at": "2026-12-19T08:06:28.655014259Z",
+      "completed_at": "2026-12-19T08:06:28.655014259Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50462817520,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-19T08:06:28.655014259Z",
+          "completed_at": "2026-12-19T08:06:28.655014259Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/android-studio-canary",
+          "url": "https://github.com/snapcrafters/android-studio-canary/actions/runs/50333394236/attempts/2",
+          "target_run": {
+            "repository": "snapcrafters/android-studio-canary",
+            "run_id": 50333394236,
+            "run_attempt": 2
+          },
+          "recorded_at": "2026-12-19T08:06:28.655014259Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -36480,7 +36510,7 @@
       "operation_id": "op-scan-50462817520",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-5f845cced1ef30594b25b68161752181",
       "submitted_at": "2026-12-19T08:05:36.739311025Z",
       "binding_hash": "sha256:c4b81c76f7f479c14c8700ed0bbd23b050078741be316eeb5900a717fedec70d",
@@ -46815,6 +46845,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50462817520/attempts/1",
       "reason": "rerun requested for failed attempt 5"
+    },
+    {
+      "event_id": "evt-bb0f6fd58afa67ca2d68f29d086e3bc0",
+      "recorded_at": "2026-12-19T08:08:46.725022503Z",
+      "operation_id": "op-auto-apply-5f845cced1ef30594b25b68161752181",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/android-studio-canary",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-5f845cced1ef30594b25b68161752181",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50462817520,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50462817520/attempts/1",
+      "reason": "rerun requested for failed attempt 2"
     }
   ]
 }
