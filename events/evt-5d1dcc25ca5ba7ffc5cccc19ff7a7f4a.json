@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-5d1dcc25ca5ba7ffc5cccc19ff7a7f4a",
+  "payload_digest": "sha256:73b67857c16c80ff1ded01d02f2a78a96e4643c800144914cfa117f603145f7c",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-5d1dcc25ca5ba7ffc5cccc19ff7a7f4a",
+    "recorded_at": "2026-12-19T12:06:53.713097865Z",
+    "operation_id": "op-auto-apply-5e88f15588e697fe6ab7ce2df1a87ee3",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/android-studio",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-5e88f15588e697fe6ab7ce2df1a87ee3",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50484755343,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/50484755343/attempts/1",
+    "reason": "rerun requested for failed attempt 3"
+  }
+}
