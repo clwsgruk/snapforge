@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-41b5e5a569c1fec2c4a45bc143b58a2e",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/webkitgtk-sdk",
+      "finding_id": "finding-108d70a8d7078e209928ce412b2eb183"
+    },
+    "created_at": "2026-12-19T05:16:26Z",
+    "updated_at": "2026-12-19T05:16:26Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50447670761,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-108d70a8d7078e209928ce412b2eb183",
+      "observation_ref": "scan:scan-50447670761:snapcrafters/webkitgtk-sdk",
+      "observed_at": "2026-12-19T05:16:17Z",
+      "assessment_id": "classification-316cfe920ed4995f28d94061f1cdff4d",
+      "policy_revision": "triage-v23",
+      "run_id": 50332667918,
+      "run_attempt": 4,
+      "head_sha": "f71174cb099159ed182d3e2aec31617dc693212c",
+      "workflow_path": ".github/workflows/release-sdk-to-candidate.yml",
+      "evidence_digest": "sha256:ce112be02a584cc1e7e1c2468784221093d2b79f7118d78a6299f04063af1ecf"
+    }
+  },
+  "events": []
+}
