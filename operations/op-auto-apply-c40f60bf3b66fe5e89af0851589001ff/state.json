@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-c40f60bf3b66fe5e89af0851589001ff",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 2",
     "subject": {
       "repository": "snapcrafters/android-studio",
       "finding_id": "finding-aab99facc5c25f8b0db148ad384e6029",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:eceb2b29200336982dcef0b73fab64c90e207fc77fc7a332f2b93131ea5aa742"
     },
     "created_at": "2026-12-19T05:21:34.748665017Z",
-    "updated_at": "2026-12-19T05:21:34.748665017Z",
+    "updated_at": "2026-12-19T05:22:23.646739222Z",
+    "completed_at": "2026-12-19T05:22:23.646739222Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50447670761,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-19T05:22:23.646739222Z",
+        "completed_at": "2026-12-19T05:22:23.646739222Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/android-studio",
+        "url": "https://github.com/snapcrafters/android-studio/actions/runs/50332704011/attempts/2",
+        "target_run": {
+          "repository": "snapcrafters/android-studio",
+          "run_id": 50332704011,
+          "run_attempt": 2
+        },
+        "recorded_at": "2026-12-19T05:22:23.646739222Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-e6709dabb2f88adc43570131f2534c15",
+      "payload_digest": "sha256:1dcdfcccf0316e197f05f9451e1ea908588b0918280a53beb51997dc8e10109c",
+      "occurred_at": "2026-12-19T05:22:23.646739222Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-e6709dabb2f88adc43570131f2534c15"
 }
