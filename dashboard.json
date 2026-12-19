@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-19T05:24:41.220692859Z",
+  "generated_at": "2026-12-19T05:25:25.549798628Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -22208,7 +22208,9 @@
     {
       "id": "op-auto-apply-e7e8a784f90a477fb953dcde2722e01e",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 4",
       "subject": {
         "repository": "snapcrafters/webkitgtk-sdk",
         "finding_id": "finding-108d70a8d7078e209928ce412b2eb183",
@@ -22224,9 +22226,37 @@
         "expected_binding": "sha256:2143cb81763f7eb4de0bf1d69cde11b3bd94a23183a9e9f73086138a77e8d006"
       },
       "created_at": "2026-12-19T05:21:34.748665017Z",
-      "updated_at": "2026-12-19T05:21:34.748665017Z",
+      "updated_at": "2026-12-19T05:22:24.81497846Z",
+      "completed_at": "2026-12-19T05:22:24.81497846Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50447670761,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-19T05:22:24.81497846Z",
+          "completed_at": "2026-12-19T05:22:24.81497846Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/webkitgtk-sdk",
+          "url": "https://github.com/snapcrafters/webkitgtk-sdk/actions/runs/50332667918/attempts/4",
+          "target_run": {
+            "repository": "snapcrafters/webkitgtk-sdk",
+            "run_id": 50332667918,
+            "run_attempt": 4
+          },
+          "recorded_at": "2026-12-19T05:22:24.81497846Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -32450,7 +32480,7 @@
       "operation_id": "op-scan-50447670761",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-e7e8a784f90a477fb953dcde2722e01e",
       "submitted_at": "2026-12-19T05:21:34.748665017Z",
       "binding_hash": "sha256:2143cb81763f7eb4de0bf1d69cde11b3bd94a23183a9e9f73086138a77e8d006",
@@ -46390,6 +46420,26 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50447670761/attempts/1",
       "reason": "rerun requested for failed attempt 2"
+    },
+    {
+      "event_id": "evt-86272274ae5d9e6591f91311c1f934ac",
+      "recorded_at": "2026-12-19T05:25:25.549798628Z",
+      "operation_id": "op-auto-apply-e7e8a784f90a477fb953dcde2722e01e",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/webkitgtk-sdk",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-e7e8a784f90a477fb953dcde2722e01e",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50447670761,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50447670761/attempts/1",
+      "reason": "rerun requested for failed attempt 4"
     }
   ]
 }
