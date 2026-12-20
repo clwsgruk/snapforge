@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-4f11f79f6fc57fdb03e7c3ddc94683ea",
+  "payload_digest": "sha256:c67added5ab7f5a43507c14923631428696bcfabb5ca40efa46823ebe5beda1a",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-4f11f79f6fc57fdb03e7c3ddc94683ea",
+    "recorded_at": "2026-12-20T18:07:45.584906533Z",
+    "operation_id": "op-classify-96a1c22fc95f937aab45aee05faedd2b",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/mattermost-desktop",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50660252144,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/50660252144/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}

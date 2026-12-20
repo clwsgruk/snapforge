@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-20T18:03:46.840770225Z",
+  "generated_at": "2026-12-20T18:07:45.584906533Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8154,22 +8154,19 @@
       "created_at": "2026-12-20T18:02:14Z"
     },
     {
-      "id": "classification-8f8757a098cf772828251a604fa85e0e",
+      "id": "classification-5284ae8aa4f9fb588922f36502941b76",
       "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
       "repository": "snapcrafters/mattermost-desktop",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/attempts/1",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "disposition": "transient",
+      "confidence": 0.8,
+      "summary": "Sandboxed triage identified a transient failure.",
       "evidence": [
-        "Job 156270915265 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/job/156270915265",
-        "[log line 1, operation 1] 2026-12-20T15:30:59.6921894Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-20T15:30:59.6948297Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-96a1c22fc95f937aab45aee05faedd2b/state.json"
       ],
-      "authoritative": false,
+      "authoritative": true,
       "created_at": "2026-12-20T18:02:22Z"
     },
     {
@@ -27097,15 +27094,56 @@
     {
       "id": "op-classify-96a1c22fc95f937aab45aee05faedd2b",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/mattermost-desktop",
         "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23"
       },
       "created_at": "2026-12-20T18:03:09Z",
-      "updated_at": "2026-12-20T18:03:09Z",
+      "updated_at": "2026-12-20T18:06:56.966522138Z",
+      "completed_at": "2026-12-20T18:06:56.966522138Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50660252144,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-20T18:06:56.966522138Z",
+          "completed_at": "2026-12-20T18:06:56.966522138Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-4f11f79f6fc57fdb03e7c3ddc94683ea",
+          "member": "public/job-156270915265-prompt.txt",
+          "ref": {
+            "name": "job-156270915265-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 15240,
+            "digest": "sha256:03cbf4cafd4d319a22e1f6a49bfbbbeec980d4efcd817f6d9a8c4c84abfb72b0"
+          }
+        },
+        {
+          "event_id": "evt-4f11f79f6fc57fdb03e7c3ddc94683ea",
+          "member": "public/job-156270915265-session.json",
+          "ref": {
+            "name": "job-156270915265-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 7389,
+            "digest": "sha256:20550c3a10e7d54683312418f479f18f7923c06a5083ba4da7f1fb95633ec2eb"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -27126,6 +27164,22 @@
         "head_sha": "7d581e189e77657bce7a0bc55a24ac4c368bc21d",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:9bce1ab1693c77cc54815ed63b8acd93fc4bf5f0a52a2fc98a3b9c135e5327a0"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
+          "observation_ref": "scan:scan-50660252144:snapcrafters/mattermost-desktop",
+          "observed_at": "2026-12-20T18:02:22Z",
+          "assessment_id": "classification-8f8757a098cf772828251a604fa85e0e",
+          "policy_revision": "triage-v23",
+          "run_id": 50644176269,
+          "run_attempt": 1,
+          "head_sha": "7d581e189e77657bce7a0bc55a24ac4c368bc21d",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:9bce1ab1693c77cc54815ed63b8acd93fc4bf5f0a52a2fc98a3b9c135e5327a0"
+        },
+        "disposition": "transient",
+        "confidence": 0.8
       }
     },
     {
@@ -36394,6 +36448,27 @@
           "run_attempt": 10
         },
         "head_sha": "6bb8ec82bfcc68e06152c53ca4e2f606e881822a"
+      }
+    },
+    {
+      "id": "action-scan-6c4ea4b2a17a43b6854ecd9a32510e73",
+      "kind": "rerun",
+      "repository": "snapcrafters/mattermost-desktop",
+      "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
+      "operation_id": "op-scan-50660252144",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
+      "state": "pending",
+      "binding_hash": "sha256:6c4ea4b2a17a43b6854ecd9a32510e73516691af06715e5ec3946e6d8e4794e6",
+      "created_at": "2026-12-20T18:02:22Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/mattermost-desktop",
+          "run_id": 50644176269,
+          "run_attempt": 1
+        },
+        "head_sha": "7d581e189e77657bce7a0bc55a24ac4c368bc21d"
       }
     },
     {
@@ -49502,6 +49577,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50660252144/attempts/1"
+    },
+    {
+      "event_id": "evt-4f11f79f6fc57fdb03e7c3ddc94683ea",
+      "recorded_at": "2026-12-20T18:07:45.584906533Z",
+      "operation_id": "op-classify-96a1c22fc95f937aab45aee05faedd2b",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/mattermost-desktop",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50660252144,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50660252144/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
