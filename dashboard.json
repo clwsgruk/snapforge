@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-20T23:37:45.926873219Z",
+  "generated_at": "2026-12-20T23:38:35.805573019Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -12163,6 +12163,38 @@
       }
     },
     {
+      "id": "op-auto-apply-34c09946c6e78a5cb586491da2f4498b",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/alacritty",
+        "finding_id": "finding-e9f6fdea0ed2b182185163dff3f79587",
+        "action_id": "action-scan-d99b6ed0ccb042a13408699d34c2dadd"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50695445616"
+      },
+      "request_id": "req-auto-34c09946c6e78a5cb586491da2f4498b",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-d99b6ed0ccb042a13408699d34c2dadd",
+        "expected_binding": "sha256:d99b6ed0ccb042a13408699d34c2daddfa049d936e1ed7af1e40e977a0556c70"
+      },
+      "created_at": "2026-12-20T23:38:35.805573019Z",
+      "updated_at": "2026-12-20T23:38:35.805573019Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50695445616,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-355bb0071db620abe58efeddaccc1b7d",
       "kind": "apply",
       "status": "succeeded",
@@ -21550,6 +21582,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-c14e42b8111ad0f08a15756876ad7c1d",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-ace099d7f3bd8cc44eb205ce634ac5ac"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50695445616"
+      },
+      "request_id": "req-auto-c14e42b8111ad0f08a15756876ad7c1d",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-ace099d7f3bd8cc44eb205ce634ac5ac",
+        "expected_binding": "sha256:ace099d7f3bd8cc44eb205ce634ac5ac1f24f00ffaa0cea8bba9fcd8c0d422fe"
+      },
+      "created_at": "2026-12-20T23:38:35.805573019Z",
+      "updated_at": "2026-12-20T23:38:35.805573019Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50695445616,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -38202,7 +38266,9 @@
       "operation_id": "op-scan-50695445616",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-c14e42b8111ad0f08a15756876ad7c1d",
+      "submitted_at": "2026-12-20T23:38:35.805573019Z",
       "binding_hash": "sha256:ace099d7f3bd8cc44eb205ce634ac5ac1f24f00ffaa0cea8bba9fcd8c0d422fe",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
@@ -39449,7 +39515,9 @@
       "operation_id": "op-scan-50695445616",
       "title": "Notify the operator",
       "summary": "fix: stop leaking XKB and GIO module paths to child applications",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-34c09946c6e78a5cb586491da2f4498b",
+      "submitted_at": "2026-12-20T23:38:35.805573019Z",
       "binding_hash": "sha256:d99b6ed0ccb042a13408699d34c2daddfa049d936e1ed7af1e40e977a0556c70",
       "created_at": "2026-12-20T00:01:41Z",
       "evidence_stale": false,
