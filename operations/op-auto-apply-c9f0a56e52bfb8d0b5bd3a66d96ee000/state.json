@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-c9f0a56e52bfb8d0b5bd3a66d96ee000",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/android-studio-canary",
       "finding_id": "finding-b141a688681cab6db6b67d644273b0b1",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:e6c84c00c36c209de347fafefe5035a8d57665762397fdc3afba0b15490b1dd5"
     },
     "created_at": "2026-12-20T14:36:41.794527321Z",
-    "updated_at": "2026-12-20T14:36:41.794527321Z",
+    "updated_at": "2026-12-20T14:37:30.20482737Z",
+    "completed_at": "2026-12-20T14:37:30.20482737Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-20T14:37:30.20482737Z",
+        "completed_at": "2026-12-20T14:37:30.20482737Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/android-studio-canary",
+        "url": "https://github.com/snapcrafters/android-studio-canary/issues/54",
+        "number": 54,
+        "recorded_at": "2026-12-20T14:37:30.20482737Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-2772a288fd0766083ec50df8cd99bc76",
+      "payload_digest": "sha256:493cf2842715bba17e9ea72457966ee69f9542267d1293f62d8a19b7c88d9d69",
+      "occurred_at": "2026-12-20T14:37:30.20482737Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-2772a288fd0766083ec50df8cd99bc76"
 }
