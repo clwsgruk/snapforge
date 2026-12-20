@@ -1,0 +1,26 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-5ad4b4c2abeb36248a7f84db4e182729",
+  "payload_digest": "sha256:4bfa4314ac4d44ff5397f15a8a0ef215cef527df2f9a22f2dd0125688dafb9a8",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-5ad4b4c2abeb36248a7f84db4e182729",
+    "recorded_at": "2026-12-20T18:10:47.417349866Z",
+    "operation_id": "op-auto-apply-69fa9d7aea6ac6122c971267805ff0d7",
+    "kind": "apply",
+    "action": "apply.succeeded",
+    "repository": "snapcrafters/opentyrian",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "request_id": "req-auto-69fa9d7aea6ac6122c971267805ff0d7",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50660252144,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/50660252144/attempts/1",
+    "reason": "rerun requested for failed attempt 1"
+  }
+}
