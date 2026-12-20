@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-72e69e3c735008c686f955c8f115f197",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 1",
     "subject": {
       "repository": "snapcrafters/mattermost-desktop",
       "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:6c4ea4b2a17a43b6854ecd9a32510e73516691af06715e5ec3946e6d8e4794e6"
     },
     "created_at": "2026-12-20T18:08:31.028103135Z",
-    "updated_at": "2026-12-20T18:08:31.028103135Z",
+    "updated_at": "2026-12-20T18:09:13.617354219Z",
+    "completed_at": "2026-12-20T18:09:13.617354219Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50660252144,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-20T18:09:13.617354219Z",
+        "completed_at": "2026-12-20T18:09:13.617354219Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/mattermost-desktop",
+        "url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/attempts/1",
+        "target_run": {
+          "repository": "snapcrafters/mattermost-desktop",
+          "run_id": 50644176269,
+          "run_attempt": 1
+        },
+        "recorded_at": "2026-12-20T18:09:13.617354219Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-45ded8844bd181e197dbfa46251d5375",
+      "payload_digest": "sha256:736cd2d06e57e86c8261a8c04a7b8d65ffe19ab6909e56e7c4974bd0ae48bab2",
+      "occurred_at": "2026-12-20T18:09:13.617354219Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-45ded8844bd181e197dbfa46251d5375"
 }
