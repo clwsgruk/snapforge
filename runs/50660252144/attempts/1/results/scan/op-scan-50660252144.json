@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 17380330787,
+    "payload_digest": "sha256:acb262af7533ed98f6c51c0e99bfc2214739a3b91d4ea3375863b6cc903cb5bb",
+    "operation_id": "op-scan-50660252144",
+    "phase": "scan",
+    "run_id": 50660252144,
+    "run_attempt": 1
+  },
+  "event_id": "evt-35a283956444e22c434c4a7b637ce38a",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-96a1c22fc95f937aab45aee05faedd2b",
+        "repository": "snapcrafters/mattermost-desktop",
+        "route": "classify"
+      }
+    ]
+  }
+}

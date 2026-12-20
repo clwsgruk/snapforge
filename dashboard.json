@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-20T14:43:07.659851712Z",
+  "generated_at": "2026-12-20T18:03:46.840770225Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -10,23 +10,23 @@
   },
   "writes_enabled": true,
   "last_scan": {
-    "id": "scan-50638007576",
-    "operation_id": "op-scan-50638007576",
+    "id": "scan-50660252144",
+    "operation_id": "op-scan-50660252144",
     "status": "complete",
     "outcome": "completed",
     "trigger": "workflow",
     "run": {
       "repository": "clwsgruk/snapforge",
       "workflow": "monitor.yaml",
-      "run_id": 50638007576,
+      "run_id": 50660252144,
       "run_attempt": 1
     },
-    "started_at": "2026-12-20T14:33:31Z",
-    "completed_at": "2026-12-20T14:35:09Z",
+    "started_at": "2026-12-20T18:01:31Z",
+    "completed_at": "2026-12-20T18:03:09Z",
     "inventory": {
       "source": "https://github.com/snapcrafters/tokenator/blob/HEAD/tokenator.yaml",
       "url": "https://github.com/snapcrafters/tokenator/blob/HEAD/tokenator.yaml",
-      "fetched_at": "2026-12-20T14:33:31Z",
+      "fetched_at": "2026-12-20T18:01:31Z",
       "digest": "sha256:37e39844fe7a67f35c47ffe63635fd54309dd126e7ff5cb0c96438c13f88bbd9",
       "repositories": 39
     },
@@ -48,11 +48,11 @@
     "snapshot_over_limit": false,
     "history_over_limit": false
   },
-  "last_completed_scan_at": "2026-12-20T14:35:09Z",
+  "last_completed_scan_at": "2026-12-20T18:03:09Z",
   "inventory_digest": "sha256:37e39844fe7a67f35c47ffe63635fd54309dd126e7ff5cb0c96438c13f88bbd9",
   "observations": {
     "schema_version": 3,
-    "collected_at": "2026-12-20T14:35:06Z",
+    "collected_at": "2026-12-20T18:03:07Z",
     "repository_source": "https://github.com/snapcrafters/tokenator/blob/HEAD/tokenator.yaml",
     "repositories": [
       "snapcrafters/alacritty",
@@ -97,25 +97,67 @@
     ],
     "failed_runs": [
       {
-        "repo": "snapcrafters/ruff",
-        "id": 50335402964,
-        "workflow_id": 292863224,
-        "name": "Release",
-        "display_title": "chore: bump ruff to version 0.17.8",
-        "path": ".github/workflows/release-to-candidate.yml",
-        "role": "release-to-candidate",
+        "repo": "snapcrafters/inadyn",
+        "id": 50643953315,
+        "workflow_id": 413585929,
+        "name": "Sync version with upstream",
+        "display_title": "Sync version with upstream",
+        "path": ".github/workflows/sync-version-with-upstream.yml",
+        "role": "update",
         "status": "completed",
-        "conclusion": "cancelled",
-        "run_attempt": 6,
-        "created_at": "2026-12-18T16:13:28Z",
-        "updated_at": "2026-12-20T14:06:23Z",
-        "html_url": "https://github.com/snapcrafters/ruff/actions/runs/50335402964",
-        "event": "push",
+        "conclusion": "failure",
+        "run_attempt": 1,
+        "created_at": "2026-12-20T15:28:39Z",
+        "updated_at": "2026-12-20T15:29:05Z",
+        "html_url": "https://github.com/snapcrafters/inadyn/actions/runs/50643953315",
+        "event": "schedule",
         "head_branch": "candidate",
-        "head_sha": "b1f5a258d78d9feb026b724f81ff330732a70d9b",
-        "workflow_kind": "role:release-to-candidate:path:.github/workflows/release-to-candidate.yml",
-        "first_failed_at": "2026-12-11T02:58:28Z",
-        "failure_streak": 2
+        "head_sha": "d9732f4f5ad3869987dbe1d08ca76cf1a1eb2a7c",
+        "workflow_kind": "role:update",
+        "first_failed_at": "2026-12-20T15:28:39Z",
+        "failure_streak": 1
+      },
+      {
+        "repo": "snapcrafters/mattermost-desktop",
+        "id": 50644176269,
+        "workflow_id": 76135089,
+        "name": "Update",
+        "display_title": "Update",
+        "path": ".github/workflows/sync-version-with-upstream.yml",
+        "role": "update",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_attempt": 1,
+        "created_at": "2026-12-20T15:30:41Z",
+        "updated_at": "2026-12-20T15:31:05Z",
+        "html_url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269",
+        "event": "schedule",
+        "head_branch": "candidate",
+        "head_sha": "7d581e189e77657bce7a0bc55a24ac4c368bc21d",
+        "workflow_kind": "role:update",
+        "first_failed_at": "2026-12-20T15:30:41Z",
+        "failure_streak": 1
+      },
+      {
+        "repo": "snapcrafters/opentyrian",
+        "id": 50644426249,
+        "workflow_id": 292863472,
+        "name": "Update",
+        "display_title": "Update",
+        "path": ".github/workflows/sync-version-with-upstream.yml",
+        "role": "update",
+        "status": "completed",
+        "conclusion": "failure",
+        "run_attempt": 1,
+        "created_at": "2026-12-20T15:32:52Z",
+        "updated_at": "2026-12-20T15:33:18Z",
+        "html_url": "https://github.com/snapcrafters/opentyrian/actions/runs/50644426249",
+        "event": "schedule",
+        "head_branch": "candidate",
+        "head_sha": "1408de64185eb94b8aa0091b8f6ed584e49d7dd4",
+        "workflow_kind": "role:update",
+        "first_failed_at": "2026-12-20T15:32:52Z",
+        "failure_streak": 1
       }
     ],
     "in_progress_runs": [
@@ -136,6 +178,24 @@
         "head_branch": "2404",
         "head_sha": "9be3e25fe1a4390e7e84fe17bf6d07ddee0356d6",
         "workflow_kind": "role:release-to-candidate:path:.github/workflows/release-content-to-candidate.yml"
+      },
+      {
+        "repo": "snapcrafters/ruff",
+        "id": 50335402964,
+        "workflow_id": 292863224,
+        "name": "Release",
+        "display_title": "chore: bump ruff to version 0.17.8",
+        "path": ".github/workflows/release-to-candidate.yml",
+        "role": "release-to-candidate",
+        "status": "in_progress",
+        "run_attempt": 7,
+        "created_at": "2026-12-18T16:13:28Z",
+        "updated_at": "2026-12-20T14:37:59Z",
+        "html_url": "https://github.com/snapcrafters/ruff/actions/runs/50335402964",
+        "event": "push",
+        "head_branch": "candidate",
+        "head_sha": "b1f5a258d78d9feb026b724f81ff330732a70d9b",
+        "workflow_kind": "role:release-to-candidate:path:.github/workflows/release-to-candidate.yml"
       }
     ],
     "disabled_workflows": [],
@@ -179,40 +239,36 @@
     ],
     "testing_issues": [
       {
-        "fyi_eligible": true,
         "repo": "snapcrafters/android-studio",
         "number": 198,
         "title": "Call for testing `android-studio` on channel `latest/candidate`",
         "url": "https://github.com/snapcrafters/android-studio/issues/198",
         "createdAt": "2026-12-19T13:14:29Z",
-        "updatedAt": "2026-12-19T13:20:07Z"
+        "updatedAt": "2026-12-20T14:37:28Z"
       },
       {
-        "fyi_eligible": true,
         "repo": "snapcrafters/android-studio-canary",
         "number": 54,
         "title": "Call for testing `android-studio-canary` on channel `latest/candidate`",
         "url": "https://github.com/snapcrafters/android-studio-canary/issues/54",
         "createdAt": "2026-12-19T12:44:35Z",
-        "updatedAt": "2026-12-19T12:53:04Z"
+        "updatedAt": "2026-12-20T14:37:32Z"
       },
       {
-        "fyi_eligible": true,
         "repo": "snapcrafters/webkitgtk-sdk",
         "number": 66,
         "title": "Call for testing `webkitgtk-6-gnome-2404-sdk` on channel `latest/candidate`",
         "url": "https://github.com/snapcrafters/webkitgtk-sdk/issues/66",
         "createdAt": "2026-12-19T13:32:06Z",
-        "updatedAt": "2026-12-19T13:32:06Z"
+        "updatedAt": "2026-12-20T14:39:06Z"
       },
       {
-        "fyi_eligible": true,
         "repo": "snapcrafters/webkitgtk-sdk",
         "number": 67,
         "title": "Call for testing `webkitgtk-6-gnome-2404` on channel `latest/candidate`",
         "url": "https://github.com/snapcrafters/webkitgtk-sdk/issues/67",
         "createdAt": "2026-12-19T13:44:51Z",
-        "updatedAt": "2026-12-19T13:44:51Z"
+        "updatedAt": "2026-12-20T14:37:25Z"
       }
     ],
     "config_errors": []
@@ -220,236 +276,236 @@
   "coverage": [
     {
       "repository": "snapcrafters/alacritty",
-      "collected_at": "2026-12-20T14:33:32Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:32Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/android-studio",
-      "collected_at": "2026-12-20T14:33:34Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:34Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/android-studio-canary",
-      "collected_at": "2026-12-20T14:33:38Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:38Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/arduino",
-      "collected_at": "2026-12-20T14:33:41Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:41Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/audacity",
-      "collected_at": "2026-12-20T14:33:44Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:43Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/axel",
-      "collected_at": "2026-12-20T14:33:46Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:46Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/codespell",
-      "collected_at": "2026-12-20T14:33:48Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:48Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/cumulonimbus",
-      "collected_at": "2026-12-20T14:33:50Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:50Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/ddgr",
-      "collected_at": "2026-12-20T14:33:52Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:52Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/discord",
-      "collected_at": "2026-12-20T14:33:55Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:55Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/eclipse",
-      "collected_at": "2026-12-20T14:33:58Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:58Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/ffmpeg-2204-sdk",
-      "collected_at": "2026-12-20T14:33:58Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:01:58Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/ffmpeg-2404-sdk",
-      "collected_at": "2026-12-20T14:34:01Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:01Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/flightgear",
-      "collected_at": "2026-12-20T14:34:04Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:04Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/get-iplayer",
-      "collected_at": "2026-12-20T14:34:06Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:06Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/ghvmctl",
-      "collected_at": "2026-12-20T14:34:09Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:09Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/helm",
-      "collected_at": "2026-12-20T14:34:11Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:11Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/inadyn",
-      "collected_at": "2026-12-20T14:34:14Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:14Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/jenkins",
-      "collected_at": "2026-12-20T14:34:16Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:17Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/luanti",
-      "collected_at": "2026-12-20T14:34:18Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:19Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/mattermost-desktop",
-      "collected_at": "2026-12-20T14:34:21Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:22Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/mosaic",
-      "collected_at": "2026-12-20T14:34:23Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:25Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/mumble",
-      "collected_at": "2026-12-20T14:34:25Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:27Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/mutt",
-      "collected_at": "2026-12-20T14:34:27Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:29Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/nano",
-      "collected_at": "2026-12-20T14:34:29Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:31Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/obs-studio",
-      "collected_at": "2026-12-20T14:34:31Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:33Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/opentyrian",
-      "collected_at": "2026-12-20T14:34:34Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:36Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/pogo",
-      "collected_at": "2026-12-20T14:34:37Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:39Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/pyradio",
-      "collected_at": "2026-12-20T14:34:39Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:41Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/ruff",
-      "collected_at": "2026-12-20T14:34:41Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:44Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/scummvm",
-      "collected_at": "2026-12-20T14:34:45Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:46Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/signal-desktop",
-      "collected_at": "2026-12-20T14:34:47Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:48Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/simplenote",
-      "collected_at": "2026-12-20T14:34:50Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:51Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/sublime-merge",
-      "collected_at": "2026-12-20T14:34:52Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:53Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/sublime-text",
-      "collected_at": "2026-12-20T14:34:54Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:56Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/terraform",
-      "collected_at": "2026-12-20T14:34:57Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:02:58Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/terragrunt",
-      "collected_at": "2026-12-20T14:35:00Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:03:01Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/webkitgtk-sdk",
-      "collected_at": "2026-12-20T14:35:02Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:03:03Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     },
     {
       "repository": "snapcrafters/xonotic",
-      "collected_at": "2026-12-20T14:35:06Z",
-      "scan_id": "scan-50638007576",
+      "collected_at": "2026-12-20T18:03:07Z",
+      "scan_id": "scan-50660252144",
       "stale": false
     }
   ],
@@ -527,9 +583,9 @@
       "status": "open",
       "summary": "Call for testing `android-studio` on channel `latest/candidate`",
       "source_url": "https://github.com/snapcrafters/android-studio/issues/198",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/android-studio",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/android-studio",
       "first_seen_at": "2026-12-19T16:01:36Z",
-      "last_seen_at": "2026-12-20T14:33:34Z",
+      "last_seen_at": "2026-12-20T18:01:34Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -596,6 +652,19 @@
       "first_seen_at": "2026-12-05T16:02:08Z",
       "last_seen_at": "2026-12-06T13:31:37Z",
       "resolved_at": "2026-12-06T16:02:00Z"
+    },
+    {
+      "id": "finding-1b5559671c765093aec08ef73f1b5f23",
+      "repository": "snapcrafters/mattermost-desktop",
+      "kind": "failed-run",
+      "fingerprint": "failed-run:role:update:7d581e189e77657bce7a0bc55a24ac4c368bc21d",
+      "status": "open",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
+      "source_url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/attempts/1",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/mattermost-desktop",
+      "first_seen_at": "2026-12-20T18:02:22Z",
+      "last_seen_at": "2026-12-20T18:02:22Z",
+      "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
       "id": "finding-228130c22e84efc24e0f2cbb468e4f73",
@@ -667,13 +736,13 @@
       "repository": "snapcrafters/opentyrian",
       "kind": "failed-run",
       "fingerprint": "failed-run:role:update:1408de64185eb94b8aa0091b8f6ed584e49d7dd4",
-      "status": "resolved",
+      "status": "open",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
-      "source_url": "https://github.com/snapcrafters/opentyrian/actions/runs/48702756666/attempts/1",
-      "observation_ref": "scan:scan-48757013240:snapcrafters/opentyrian",
+      "source_url": "https://github.com/snapcrafters/opentyrian/actions/runs/50644426249/attempts/1",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/opentyrian",
       "first_seen_at": "2026-12-11T05:55:43Z",
-      "last_seen_at": "2026-12-11T09:46:41Z",
-      "resolved_at": "2026-12-11T11:05:45Z"
+      "last_seen_at": "2026-12-20T18:02:36Z",
+      "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
       "id": "finding-2b824c9f1376e12adaab4db990819dcd",
@@ -709,9 +778,9 @@
       "status": "open",
       "summary": "Call for testing `webkitgtk-6-gnome-2404` on channel `latest/candidate`",
       "source_url": "https://github.com/snapcrafters/webkitgtk-sdk/issues/67",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/webkitgtk-sdk",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/webkitgtk-sdk",
       "first_seen_at": "2026-12-19T16:03:06Z",
-      "last_seen_at": "2026-12-20T14:35:02Z",
+      "last_seen_at": "2026-12-20T18:03:03Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -917,9 +986,9 @@
       "status": "open",
       "summary": "Build OBS Studio from source",
       "source_url": "https://github.com/snapcrafters/obs-studio/pull/261",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/obs-studio",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/obs-studio",
       "first_seen_at": "2026-12-03T15:53:34Z",
-      "last_seen_at": "2026-12-20T14:34:31Z",
+      "last_seen_at": "2026-12-20T18:02:33Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -1018,13 +1087,13 @@
       "repository": "snapcrafters/ruff",
       "kind": "failed-run",
       "fingerprint": "failed-run:role:release-to-candidate:path:.github/workflows/release-to-candidate.yml:b1f5a258d78d9feb026b724f81ff330732a70d9b",
-      "status": "open",
+      "status": "resolved",
       "summary": "Workflow Release failed",
       "source_url": "https://github.com/snapcrafters/ruff/actions/runs/50335402964/attempts/6",
       "observation_ref": "scan:scan-50638007576:snapcrafters/ruff",
       "first_seen_at": "2026-12-18T23:44:32Z",
       "last_seen_at": "2026-12-20T14:34:41Z",
-      "resolved_at": "0001-01-01T00:00:00Z"
+      "resolved_at": "2026-12-20T18:02:44Z"
     },
     {
       "id": "finding-6ce51e980de123bd8d1e415c9a195f9b",
@@ -1274,6 +1343,19 @@
       "resolved_at": "2026-12-19T16:02:19Z"
     },
     {
+      "id": "finding-9da4e7eebf31b4ade69870c79ba7742c",
+      "repository": "snapcrafters/inadyn",
+      "kind": "failed-run",
+      "fingerprint": "failed-run:role:update:d9732f4f5ad3869987dbe1d08ca76cf1a1eb2a7c",
+      "status": "open",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 4.",
+      "source_url": "https://github.com/snapcrafters/inadyn/actions/runs/50643953315/attempts/1",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/inadyn",
+      "first_seen_at": "2026-12-20T18:02:14Z",
+      "last_seen_at": "2026-12-20T18:02:14Z",
+      "resolved_at": "0001-01-01T00:00:00Z"
+    },
+    {
       "id": "finding-9e834c959ce2bd569b48620b575c51b2",
       "repository": "snapcrafters/helm",
       "kind": "failed-run",
@@ -1294,9 +1376,9 @@
       "status": "open",
       "summary": "Update to core26",
       "source_url": "https://github.com/snapcrafters/android-studio/pull/197",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/android-studio",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/android-studio",
       "first_seen_at": "2026-12-13T06:01:23Z",
-      "last_seen_at": "2026-12-20T14:33:34Z",
+      "last_seen_at": "2026-12-20T18:01:34Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -1437,9 +1519,9 @@
       "status": "open",
       "summary": "Call for testing `android-studio-canary` on channel `latest/candidate`",
       "source_url": "https://github.com/snapcrafters/android-studio-canary/issues/54",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/android-studio-canary",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/android-studio-canary",
       "first_seen_at": "2026-12-19T16:01:40Z",
-      "last_seen_at": "2026-12-20T14:33:38Z",
+      "last_seen_at": "2026-12-20T18:01:38Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -1515,9 +1597,9 @@
       "status": "open",
       "summary": "Call for testing `webkitgtk-6-gnome-2404-sdk` on channel `latest/candidate`",
       "source_url": "https://github.com/snapcrafters/webkitgtk-sdk/issues/66",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/webkitgtk-sdk",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/webkitgtk-sdk",
       "first_seen_at": "2026-12-19T16:03:06Z",
-      "last_seen_at": "2026-12-20T14:35:02Z",
+      "last_seen_at": "2026-12-20T18:03:03Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -1645,9 +1727,9 @@
       "status": "open",
       "summary": "fix: stop leaking XKB and GIO module paths to child applications",
       "source_url": "https://github.com/snapcrafters/alacritty/pull/59",
-      "observation_ref": "scan:scan-50638007576:snapcrafters/alacritty",
+      "observation_ref": "scan:scan-50660252144:snapcrafters/alacritty",
       "first_seen_at": "2026-12-20T00:01:41Z",
-      "last_seen_at": "2026-12-20T14:33:32Z",
+      "last_seen_at": "2026-12-20T18:01:32Z",
       "resolved_at": "0001-01-01T00:00:00Z"
     },
     {
@@ -8052,6 +8134,60 @@
       "github_job_timeout": true,
       "authoritative": true,
       "created_at": "2026-12-20T14:34:41Z"
+    },
+    {
+      "id": "classification-51d59ebfb3c52c50512c606d86a240f7",
+      "finding_id": "finding-9da4e7eebf31b4ade69870c79ba7742c",
+      "repository": "snapcrafters/inadyn",
+      "revision": 0,
+      "classifier_id": "github-release-lookup-403",
+      "source_url": "https://github.com/snapcrafters/inadyn/actions/runs/50643953315/attempts/1",
+      "disposition": "transient",
+      "confidence": 0.9,
+      "summary": "GitHub returned HTTP 403 during the upstream release lookup.",
+      "evidence": [
+        "2026-12-20T15:29:01.7660044Z   curl -fsSL https://api.github.com/repos/troglobit/inadyn/releases/latest |",
+        "2026-12-20T15:29:01.8278539Z curl: (22) The requested URL returned error: 403",
+        "2026-12-20T15:29:01.8304067Z ##[error]Process completed with exit code 4."
+      ],
+      "authoritative": true,
+      "created_at": "2026-12-20T18:02:14Z"
+    },
+    {
+      "id": "classification-8f8757a098cf772828251a604fa85e0e",
+      "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
+      "repository": "snapcrafters/mattermost-desktop",
+      "revision": 0,
+      "classifier_id": "unclassified-job",
+      "source_url": "https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/attempts/1",
+      "disposition": "unknown",
+      "confidence": 0,
+      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "evidence": [
+        "Job 156270915265 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/mattermost-desktop/actions/runs/50644176269/job/156270915265",
+        "[log line 1, operation 1] 2026-12-20T15:30:59.6921894Z Current runner version: '2.338.2'",
+        "[Omitted log range or operation boundary]",
+        "[log line 2, operation 2] 2026-12-20T15:30:59.6948297Z ##[group]Runner Image Provisioner"
+      ],
+      "authoritative": false,
+      "created_at": "2026-12-20T18:02:22Z"
+    },
+    {
+      "id": "classification-ecde0ede133f1c657b4af043cbe029c0",
+      "finding_id": "finding-28bf509073e0d16b2115dbc97abb22a9",
+      "repository": "snapcrafters/opentyrian",
+      "revision": 0,
+      "classifier_id": "github-release-selection",
+      "source_url": "https://github.com/snapcrafters/opentyrian/actions/runs/50644426249/attempts/1",
+      "disposition": "transient",
+      "confidence": 0.8,
+      "summary": "The version sync could not select a version from the public GitHub release list. Retry the first failed attempt once.",
+      "evidence": [
+        "2026-12-20T15:33:14.9143277Z   curl -sL https://api.github.com/repos/opentyrian/opentyrian/releases |",
+        "2026-12-20T15:33:14.9709656Z ##[error]Process completed with exit code 1."
+      ],
+      "authoritative": true,
+      "created_at": "2026-12-20T18:02:36Z"
     }
   ],
   "operations": [
@@ -26959,6 +27095,40 @@
       }
     },
     {
+      "id": "op-classify-96a1c22fc95f937aab45aee05faedd2b",
+      "kind": "classify",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/mattermost-desktop",
+        "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23"
+      },
+      "created_at": "2026-12-20T18:03:09Z",
+      "updated_at": "2026-12-20T18:03:09Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50660252144,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      },
+      "classification_source": {
+        "finding_id": "finding-1b5559671c765093aec08ef73f1b5f23",
+        "observation_ref": "scan:scan-50660252144:snapcrafters/mattermost-desktop",
+        "observed_at": "2026-12-20T18:02:22Z",
+        "assessment_id": "classification-8f8757a098cf772828251a604fa85e0e",
+        "policy_revision": "triage-v23",
+        "run_id": 50644176269,
+        "run_attempt": 1,
+        "head_sha": "7d581e189e77657bce7a0bc55a24ac4c368bc21d",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:9bce1ab1693c77cc54815ed63b8acd93fc4bf5f0a52a2fc98a3b9c135e5327a0"
+      }
+    },
+    {
       "id": "op-classify-9ed4097d6a53b570ce9d9eeb14f02385",
       "kind": "classify",
       "status": "succeeded",
@@ -33555,6 +33725,31 @@
           "completed_at": "2026-12-20T14:35:09Z"
         }
       ]
+    },
+    {
+      "id": "op-scan-50660252144",
+      "kind": "scan",
+      "status": "succeeded",
+      "outcome": "completed",
+      "created_at": "2026-12-20T18:03:09Z",
+      "updated_at": "2026-12-20T18:03:09Z",
+      "completed_at": "2026-12-20T18:03:09Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "scan",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50660252144,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-20T18:03:09Z",
+          "completed_at": "2026-12-20T18:03:09Z"
+        }
+      ]
     }
   ],
   "pending_actions": [
@@ -34598,6 +34793,27 @@
           "run_attempt": 6
         },
         "head_sha": "d0137ced998122dca50236de4650407aa2dd6844"
+      }
+    },
+    {
+      "id": "action-scan-2da2adc12545ec41ed75603b595a8e23",
+      "kind": "rerun",
+      "repository": "snapcrafters/inadyn",
+      "finding_id": "finding-9da4e7eebf31b4ade69870c79ba7742c",
+      "operation_id": "op-scan-50660252144",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 4.",
+      "state": "pending",
+      "binding_hash": "sha256:2da2adc12545ec41ed75603b595a8e23d54160c871e65e4f4b8a4291828d4ae1",
+      "created_at": "2026-12-20T18:02:14Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/inadyn",
+          "run_id": 50643953315,
+          "run_attempt": 1
+        },
+        "head_sha": "d9732f4f5ad3869987dbe1d08ca76cf1a1eb2a7c"
       }
     },
     {
@@ -38686,6 +38902,27 @@
           "run_attempt": 1
         },
         "head_sha": "9b633125c8becefee09a32a313c6421ab0b64146"
+      }
+    },
+    {
+      "id": "action-scan-d14973aba580b08f00eff809781271ad",
+      "kind": "rerun",
+      "repository": "snapcrafters/opentyrian",
+      "finding_id": "finding-28bf509073e0d16b2115dbc97abb22a9",
+      "operation_id": "op-scan-50660252144",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
+      "state": "pending",
+      "binding_hash": "sha256:d14973aba580b08f00eff809781271adb36db0725e5b817a6ffda34e6dcf7279",
+      "created_at": "2026-12-11T05:55:43Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/opentyrian",
+          "run_id": 50644426249,
+          "run_attempt": 1
+        },
+        "head_sha": "1408de64185eb94b8aa0091b8f6ed584e49d7dd4"
       }
     },
     {
@@ -49248,6 +49485,23 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50638007576/attempts/1",
       "reason": "FYI comment posted after cooldown and participation checks"
+    },
+    {
+      "event_id": "evt-35a283956444e22c434c4a7b637ce38a",
+      "recorded_at": "2026-12-20T18:03:46.840770225Z",
+      "operation_id": "op-scan-50660252144",
+      "kind": "scan",
+      "action": "scan.succeeded",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50660252144,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50660252144/attempts/1"
     }
   ]
 }
