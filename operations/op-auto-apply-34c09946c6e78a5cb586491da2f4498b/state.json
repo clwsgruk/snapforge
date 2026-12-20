@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-34c09946c6e78a5cb586491da2f4498b",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/alacritty",
       "finding_id": "finding-e9f6fdea0ed2b182185163dff3f79587",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:d99b6ed0ccb042a13408699d34c2daddfa049d936e1ed7af1e40e977a0556c70"
     },
     "created_at": "2026-12-20T23:38:35.805573019Z",
-    "updated_at": "2026-12-20T23:38:35.805573019Z",
+    "updated_at": "2026-12-20T23:39:14.22970044Z",
+    "completed_at": "2026-12-20T23:39:14.22970044Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50695445616,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-20T23:39:14.22970044Z",
+        "completed_at": "2026-12-20T23:39:14.22970044Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/alacritty",
+        "url": "https://github.com/snapcrafters/alacritty/pull/59",
+        "number": 59,
+        "recorded_at": "2026-12-20T23:39:14.22970044Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-28de27213c9ce5b942a3eb2e84c75d25",
+      "payload_digest": "sha256:a2e06b71ec4affdd5b64955ed0f4eba83ca3ecb731ad11ff9f160a7cec9d7f37",
+      "occurred_at": "2026-12-20T23:39:14.22970044Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-28de27213c9ce5b942a3eb2e84c75d25"
 }
