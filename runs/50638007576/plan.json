@@ -1,0 +1,47 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 50638007576,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-e249ece9ac640da6e47e65c65d194002",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      },
+      {
+        "id": "op-auto-apply-a84572f68de3637db929845c6cdd9838",
+        "repository": "snapcrafters/android-studio",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-c9f0a56e52bfb8d0b5bd3a66d96ee000",
+        "repository": "snapcrafters/android-studio-canary",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-16c49b1cac03e36c83cf619f5cd79dff",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "notify"
+      },
+      {
+        "id": "op-auto-apply-cfb8ebf6955db5f52f1d18ebc6eeb9ae",
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "route": "notify"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}

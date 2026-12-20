@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-20T14:35:50.842093248Z",
+  "generated_at": "2026-12-20T14:36:41.794527321Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -9671,6 +9671,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47517378082,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-16c49b1cac03e36c83cf619f5cd79dff",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "finding_id": "finding-2e71612cb471930611c23ed6ac8eccc3",
+        "action_id": "action-scan-2ac72a8116697cb3d71b65fa5976462e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50638007576"
+      },
+      "request_id": "req-auto-16c49b1cac03e36c83cf619f5cd79dff",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-2ac72a8116697cb3d71b65fa5976462e",
+        "expected_binding": "sha256:2ac72a8116697cb3d71b65fa5976462e4c4d4134b72c69ff952ea87f4901655f"
+      },
+      "created_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -19648,6 +19680,38 @@
       }
     },
     {
+      "id": "op-auto-apply-a84572f68de3637db929845c6cdd9838",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/android-studio",
+        "finding_id": "finding-0a144e0e04fd621019e5f9f86f31d2cf",
+        "action_id": "action-scan-2c3e45b716647ea82d7805cfd80f6f7d"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50638007576"
+      },
+      "request_id": "req-auto-a84572f68de3637db929845c6cdd9838",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-2c3e45b716647ea82d7805cfd80f6f7d",
+        "expected_binding": "sha256:2c3e45b716647ea82d7805cfd80f6f7ddbfc6244b20b33137387715379ad77d6"
+      },
+      "created_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-a9d279c65d0042d576d4b106683ffb78",
       "kind": "apply",
       "status": "succeeded",
@@ -21638,6 +21702,38 @@
       }
     },
     {
+      "id": "op-auto-apply-c9f0a56e52bfb8d0b5bd3a66d96ee000",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/android-studio-canary",
+        "finding_id": "finding-b141a688681cab6db6b67d644273b0b1",
+        "action_id": "action-scan-e6c84c00c36c209de347fafefe5035a8"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50638007576"
+      },
+      "request_id": "req-auto-c9f0a56e52bfb8d0b5bd3a66d96ee000",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-e6c84c00c36c209de347fafefe5035a8",
+        "expected_binding": "sha256:e6c84c00c36c209de347fafefe5035a8d57665762397fdc3afba0b15490b1dd5"
+      },
+      "created_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-cbd96d58ca4adcf5e65a0baa7c3f8b88",
       "kind": "apply",
       "status": "succeeded",
@@ -21867,6 +21963,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47464913701,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-cfb8ebf6955db5f52f1d18ebc6eeb9ae",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "finding_id": "finding-c1ddc2e7edc9527dd087bc33ccdeaad1",
+        "action_id": "action-scan-b8aa4bc29ee401f0c3e44bfbf44246d8"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50638007576"
+      },
+      "request_id": "req-auto-cfb8ebf6955db5f52f1d18ebc6eeb9ae",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-b8aa4bc29ee401f0c3e44bfbf44246d8",
+        "expected_binding": "sha256:b8aa4bc29ee401f0c3e44bfbf44246d81e86556b0d319b96f3ac5cc568955603"
+      },
+      "created_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -22984,6 +23112,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 48468708658,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-e249ece9ac640da6e47e65c65d194002",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-91e1f4407b51edb9a671bc66518173be"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50638007576"
+      },
+      "request_id": "req-auto-e249ece9ac640da6e47e65c65d194002",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-91e1f4407b51edb9a671bc66518173be",
+        "expected_binding": "sha256:91e1f4407b51edb9a671bc66518173be0c490d2ea643402aa351252e4d793db8"
+      },
+      "created_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -34210,7 +34370,9 @@
       "operation_id": "op-scan-50638007576",
       "title": "Notify the operator",
       "summary": "Call for testing `webkitgtk-6-gnome-2404` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-16c49b1cac03e36c83cf619f5cd79dff",
+      "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:2ac72a8116697cb3d71b65fa5976462e4c4d4134b72c69ff952ea87f4901655f",
       "created_at": "2026-12-19T16:03:06Z",
       "evidence_stale": false,
@@ -34270,7 +34432,9 @@
       "operation_id": "op-scan-50638007576",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-a84572f68de3637db929845c6cdd9838",
+      "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:2c3e45b716647ea82d7805cfd80f6f7ddbfc6244b20b33137387715379ad77d6",
       "created_at": "2026-12-19T16:01:36Z",
       "evidence_stale": false,
@@ -36623,7 +36787,9 @@
       "operation_id": "op-scan-50638007576",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-e249ece9ac640da6e47e65c65d194002",
+      "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:91e1f4407b51edb9a671bc66518173be0c490d2ea643402aa351252e4d793db8",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
@@ -37684,7 +37850,9 @@
       "operation_id": "op-scan-50638007576",
       "title": "Notify the operator",
       "summary": "Call for testing `webkitgtk-6-gnome-2404-sdk` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-cfb8ebf6955db5f52f1d18ebc6eeb9ae",
+      "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:b8aa4bc29ee401f0c3e44bfbf44246d81e86556b0d319b96f3ac5cc568955603",
       "created_at": "2026-12-19T16:03:06Z",
       "evidence_stale": false,
@@ -38813,7 +38981,9 @@
       "operation_id": "op-scan-50638007576",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio-canary` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-c9f0a56e52bfb8d0b5bd3a66d96ee000",
+      "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:e6c84c00c36c209de347fafefe5035a8d57665762397fdc3afba0b15490b1dd5",
       "created_at": "2026-12-19T16:01:40Z",
       "evidence_stale": false,
