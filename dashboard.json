@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-20T14:38:18.069545313Z",
+  "generated_at": "2026-12-20T14:39:00.20384004Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -19708,7 +19708,9 @@
     {
       "id": "op-auto-apply-a84572f68de3637db929845c6cdd9838",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "FYI comment posted after cooldown and participation checks",
       "subject": {
         "repository": "snapcrafters/android-studio",
         "finding_id": "finding-0a144e0e04fd621019e5f9f86f31d2cf",
@@ -19724,9 +19726,33 @@
         "expected_binding": "sha256:2c3e45b716647ea82d7805cfd80f6f7ddbfc6244b20b33137387715379ad77d6"
       },
       "created_at": "2026-12-20T14:36:41.794527321Z",
-      "updated_at": "2026-12-20T14:36:41.794527321Z",
+      "updated_at": "2026-12-20T14:37:26.039254717Z",
+      "completed_at": "2026-12-20T14:37:26.039254717Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50638007576,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-20T14:37:26.039254717Z",
+          "completed_at": "2026-12-20T14:37:26.039254717Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "comment",
+          "repository": "snapcrafters/android-studio",
+          "url": "https://github.com/snapcrafters/android-studio/issues/198",
+          "number": 198,
+          "recorded_at": "2026-12-20T14:37:26.039254717Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -34458,7 +34484,7 @@
       "operation_id": "op-scan-50638007576",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio` on channel `latest/candidate`",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-a84572f68de3637db929845c6cdd9838",
       "submitted_at": "2026-12-20T14:36:41.794527321Z",
       "binding_hash": "sha256:2c3e45b716647ea82d7805cfd80f6f7ddbfc6244b20b33137387715379ad77d6",
@@ -49052,6 +49078,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-16c49b1cac03e36c83cf619f5cd79dff",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50638007576,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50638007576/attempts/1",
+      "reason": "FYI comment posted after cooldown and participation checks"
+    },
+    {
+      "event_id": "evt-0f5bd18a7bb93243ee3094a3dab924af",
+      "recorded_at": "2026-12-20T14:39:00.20384004Z",
+      "operation_id": "op-auto-apply-a84572f68de3637db929845c6cdd9838",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/android-studio",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-a84572f68de3637db929845c6cdd9838",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",

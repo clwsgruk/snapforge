@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-a84572f68de3637db929845c6cdd9838",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/android-studio",
       "finding_id": "finding-0a144e0e04fd621019e5f9f86f31d2cf",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:2c3e45b716647ea82d7805cfd80f6f7ddbfc6244b20b33137387715379ad77d6"
     },
     "created_at": "2026-12-20T14:36:41.794527321Z",
-    "updated_at": "2026-12-20T14:36:41.794527321Z",
+    "updated_at": "2026-12-20T14:37:26.039254717Z",
+    "completed_at": "2026-12-20T14:37:26.039254717Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50638007576,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-20T14:37:26.039254717Z",
+        "completed_at": "2026-12-20T14:37:26.039254717Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/android-studio",
+        "url": "https://github.com/snapcrafters/android-studio/issues/198",
+        "number": 198,
+        "recorded_at": "2026-12-20T14:37:26.039254717Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-0f5bd18a7bb93243ee3094a3dab924af",
+      "payload_digest": "sha256:e7a2aab47eba6de9539120745a0f57fdd864828b11b928e61d59bcb6a1061720",
+      "occurred_at": "2026-12-20T14:37:26.039254717Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-0f5bd18a7bb93243ee3094a3dab924af"
 }
