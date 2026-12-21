@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-21T22:05:27.060563567Z",
+  "generated_at": "2026-12-21T22:10:12.112836604Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8267,20 +8267,17 @@
       "created_at": "2026-12-21T22:02:08Z"
     },
     {
-      "id": "classification-a12550b5fce50021a0b9fe5dafca29ff",
+      "id": "classification-0efe3a99ddbef6283a6401001d4a883b",
       "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a",
       "repository": "snapcrafters/luanti",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/luanti/actions/runs/50882484581/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 157057411724 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/luanti/actions/runs/50882484581/job/157057411724",
-        "[log line 1, operation 1] 2026-12-21T19:38:07.3221296Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-21T19:38:07.3249049Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-dd4005763a5793103b248bad8548e387/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-21T22:02:43Z"
@@ -28361,15 +28358,67 @@
     {
       "id": "op-classify-dd4005763a5793103b248bad8548e387",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/luanti",
         "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a"
       },
       "created_at": "2026-12-21T22:04:44Z",
-      "updated_at": "2026-12-21T22:04:44Z",
+      "updated_at": "2026-12-21T22:09:29.844755893Z",
+      "completed_at": "2026-12-21T22:09:29.844755893Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 50909478160,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-21T22:09:29.844755893Z",
+          "completed_at": "2026-12-21T22:09:29.844755893Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-5689f0ad16afd8cb95c8524f9fded587",
+          "member": "public/job-157057411724-prompt.txt",
+          "ref": {
+            "name": "job-157057411724-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 15088,
+            "digest": "sha256:4a8d48a35690bb5d764aa3e787cd3ac8899e8d02a8edaaea10fcd7b14295e406"
+          }
+        },
+        {
+          "event_id": "evt-5689f0ad16afd8cb95c8524f9fded587",
+          "member": "public/job-157057411724-session.json",
+          "ref": {
+            "name": "job-157057411724-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 1179,
+            "digest": "sha256:8a4e2b690267cc2eec50cc50ff11780fd3d55500613b1103ba77cb7f7d8dde0a"
+          }
+        },
+        {
+          "event_id": "evt-5689f0ad16afd8cb95c8524f9fded587",
+          "member": "public/job-157057411724-retry-session.json",
+          "ref": {
+            "name": "job-157057411724-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 5320,
+            "digest": "sha256:b35bc3aca05c974269644ca4df66b62b31a6b534f4911a51bbd1c424d54b259d"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -28390,6 +28439,22 @@
         "head_sha": "d6341f3dd55a63d70d9bae48da79098f6453fe9a",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:fff081acce4d043a4a5bf506eabf108b97729f9be6a2e5ab300831dcbb0e926a"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a",
+          "observation_ref": "scan:scan-50909478160:snapcrafters/luanti",
+          "observed_at": "2026-12-21T22:02:43Z",
+          "assessment_id": "classification-a12550b5fce50021a0b9fe5dafca29ff",
+          "policy_revision": "triage-v23",
+          "run_id": 50882484581,
+          "run_attempt": 1,
+          "head_sha": "d6341f3dd55a63d70d9bae48da79098f6453fe9a",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:fff081acce4d043a4a5bf506eabf108b97729f9be6a2e5ab300831dcbb0e926a"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -41362,23 +41427,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-ac5187f6fe08aefb7111740d8d5c8a1d",
-      "recorded_at": "2026-12-03T17:00:45.759477932Z",
-      "operation_id": "op-scan-47156625638",
-      "kind": "scan",
-      "action": "scan.succeeded",
-      "actor": "clwsgruk",
-      "status": "succeeded",
-      "outcome": "completed",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47156625638,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47156625638/attempts/1"
-    },
-    {
       "event_id": "evt-3bfd21f3872c8aefc601260a4970ef8d",
       "recorded_at": "2026-12-03T17:03:13.56856534Z",
       "operation_id": "op-auto-apply-d68081e4383b787653c4363dce3e9f47",
@@ -50844,6 +50892,25 @@
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/50909478160/attempts/1",
       "reason": "one or more repository observations are missing or incomplete"
+    },
+    {
+      "event_id": "evt-5689f0ad16afd8cb95c8524f9fded587",
+      "recorded_at": "2026-12-21T22:10:12.112836604Z",
+      "operation_id": "op-classify-dd4005763a5793103b248bad8548e387",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/luanti",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50909478160,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/50909478160/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
