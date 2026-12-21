@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-dd4005763a5793103b248bad8548e387",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/luanti",
+      "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a"
+    },
+    "created_at": "2026-12-21T22:04:44Z",
+    "updated_at": "2026-12-21T22:04:44Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 50909478160,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-9cb394cc624a7d0933c8cd51629ea09a",
+      "observation_ref": "scan:scan-50909478160:snapcrafters/luanti",
+      "observed_at": "2026-12-21T22:02:43Z",
+      "assessment_id": "classification-a12550b5fce50021a0b9fe5dafca29ff",
+      "policy_revision": "triage-v23",
+      "run_id": 50882484581,
+      "run_attempt": 1,
+      "head_sha": "d6341f3dd55a63d70d9bae48da79098f6453fe9a",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:fff081acce4d043a4a5bf506eabf108b97729f9be6a2e5ab300831dcbb0e926a"
+    }
+  },
+  "events": []
+}
