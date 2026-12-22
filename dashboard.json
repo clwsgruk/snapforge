@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-22T14:05:43.781627849Z",
+  "generated_at": "2026-12-22T14:06:36.72161144Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -21680,6 +21680,38 @@
       }
     },
     {
+      "id": "op-auto-apply-b35b4a1b7c0bec4ba0f0f739fb0a919e",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+        "action_id": "action-scan-2ea9f84beb6606cad3f732ff5a5b5a2e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51076363996"
+      },
+      "request_id": "req-auto-b35b4a1b7c0bec4ba0f0f739fb0a919e",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-2ea9f84beb6606cad3f732ff5a5b5a2e",
+        "expected_binding": "sha256:2ea9f84beb6606cad3f732ff5a5b5a2e94b4741dfdafe881057a2eae27f009f8"
+      },
+      "created_at": "2026-12-22T14:06:36.72161144Z",
+      "updated_at": "2026-12-22T14:06:36.72161144Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51076363996,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-b492ce5b66cee3471eadf8e847eda582",
       "kind": "apply",
       "status": "succeeded",
@@ -25442,6 +25474,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 49095814293,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-f2cb606beb4a1659a2e7ca903a7dad75",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-059f69f248d4b61e14d79a0af9157b4e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51076363996"
+      },
+      "request_id": "req-auto-f2cb606beb4a1659a2e7ca903a7dad75",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-059f69f248d4b61e14d79a0af9157b4e",
+        "expected_binding": "sha256:059f69f248d4b61e14d79a0af9157b4ecab6a3b3d7d367811ab98bd6ac333830"
+      },
+      "created_at": "2026-12-22T14:06:36.72161144Z",
+      "updated_at": "2026-12-22T14:06:36.72161144Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51076363996,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -35764,7 +35828,9 @@
       "operation_id": "op-scan-51076363996",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-f2cb606beb4a1659a2e7ca903a7dad75",
+      "submitted_at": "2026-12-22T14:06:36.72161144Z",
       "binding_hash": "sha256:059f69f248d4b61e14d79a0af9157b4ecab6a3b3d7d367811ab98bd6ac333830",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
@@ -36848,7 +36914,9 @@
       "operation_id": "op-scan-51076363996",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404 to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-b35b4a1b7c0bec4ba0f0f739fb0a919e",
+      "submitted_at": "2026-12-22T14:06:36.72161144Z",
       "binding_hash": "sha256:2ea9f84beb6606cad3f732ff5a5b5a2e94b4741dfdafe881057a2eae27f009f8",
       "created_at": "2026-12-09T21:00:55Z",
       "evidence_stale": false,
