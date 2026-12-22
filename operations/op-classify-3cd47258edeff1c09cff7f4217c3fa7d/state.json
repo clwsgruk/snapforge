@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-3cd47258edeff1c09cff7f4217c3fa7d",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/pyradio",
+      "finding_id": "finding-fe366839c31aa0dbca2a95e681a59bab"
+    },
+    "created_at": "2026-12-22T18:03:31Z",
+    "updated_at": "2026-12-22T18:03:31Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51130281337,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-fe366839c31aa0dbca2a95e681a59bab",
+      "observation_ref": "scan:scan-51130281337:snapcrafters/pyradio",
+      "observed_at": "2026-12-22T18:02:55Z",
+      "assessment_id": "classification-0649a7de002853690cfffefafd487944",
+      "policy_revision": "triage-v23",
+      "run_id": 51122575879,
+      "run_attempt": 1,
+      "head_sha": "61000a9998855522d497caedf9e303affc9bb1cb",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:9cd4d1630731dc6b67dbcd874730bd4f5eb5d8c627ccd644cce4ba7fadc5bf2f"
+    }
+  },
+  "events": []
+}
