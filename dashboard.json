@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-22T02:04:05.971432606Z",
+  "generated_at": "2026-12-22T02:04:50.766504279Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -21064,6 +21064,38 @@
       }
     },
     {
+      "id": "op-auto-apply-ae338ce27ae0acd1ac6af726349d996e",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-f45eeaa7d4ee9119a6197ab8c256c96e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-50949895771"
+      },
+      "request_id": "req-auto-ae338ce27ae0acd1ac6af726349d996e",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-f45eeaa7d4ee9119a6197ab8c256c96e",
+        "expected_binding": "sha256:f45eeaa7d4ee9119a6197ab8c256c96ec292429efc5f2d81d0389844045b39f9"
+      },
+      "created_at": "2026-12-22T02:04:50.766504279Z",
+      "updated_at": "2026-12-22T02:04:50.766504279Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 50949895771,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-aebee9080b5ff00847e1297af072638e",
       "kind": "apply",
       "status": "succeeded",
@@ -41416,7 +41448,9 @@
       "operation_id": "op-scan-50949895771",
       "title": "Rerun the failed workflow",
       "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-ae338ce27ae0acd1ac6af726349d996e",
+      "submitted_at": "2026-12-22T02:04:50.766504279Z",
       "binding_hash": "sha256:f45eeaa7d4ee9119a6197ab8c256c96ec292429efc5f2d81d0389844045b39f9",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
