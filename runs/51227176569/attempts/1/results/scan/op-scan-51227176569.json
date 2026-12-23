@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 17618796711,
+    "payload_digest": "sha256:a61f85233786ef62cbca6ccdda3ad9be5a11b143ee47c40921027f4b7d19d2c0",
+    "operation_id": "op-scan-51227176569",
+    "phase": "scan",
+    "run_id": 51227176569,
+    "run_attempt": 1
+  },
+  "event_id": "evt-bc1dd19e90f12d9d2d22d102882567dc",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-7e7b37765214ed17c769b5c58397ff6e",
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "route": "classify"
+      }
+    ]
+  }
+}
