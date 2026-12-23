@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-23T02:24:11.453059874Z",
+  "generated_at": "2026-12-23T02:29:28.610743181Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8705,22 +8705,19 @@
       "created_at": "2026-12-23T00:02:44Z"
     },
     {
-      "id": "classification-939bb3dbbb54a98e052702c142370bb9",
+      "id": "classification-2c468ca7da542af5cfb34a6fd0af5a4d",
       "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
       "repository": "snapcrafters/ffmpeg-2404-sdk",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/ffmpeg-2404-sdk/actions/runs/48385443604/attempts/44",
-      "disposition": "unknown",
-      "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "disposition": "transient",
+      "confidence": 0.9,
+      "summary": "Sandboxed triage identified a transient failure.",
       "evidence": [
-        "Job 158055882444 (🚢 Release to latest/candidate (riscv64)): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/ffmpeg-2404-sdk/actions/runs/48385443604/job/158055882444",
-        "[log line 1, operation 1] 2026-12-22T21:33:14.9277687Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-22T21:33:14.9307904Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-7e7b37765214ed17c769b5c58397ff6e/state.json"
       ],
-      "authoritative": false,
+      "authoritative": true,
       "created_at": "2026-12-23T02:22:10Z"
     },
     {
@@ -28833,15 +28830,67 @@
     {
       "id": "op-classify-7e7b37765214ed17c769b5c58397ff6e",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/ffmpeg-2404-sdk",
         "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b"
       },
       "created_at": "2026-12-23T02:23:23Z",
-      "updated_at": "2026-12-23T02:23:23Z",
+      "updated_at": "2026-12-23T02:28:45.500065084Z",
+      "completed_at": "2026-12-23T02:28:45.500065084Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 51227176569,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-23T02:28:45.500065084Z",
+          "completed_at": "2026-12-23T02:28:45.500065084Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-33a329d0c95b3c373f8fe274cf8a81af",
+          "member": "public/job-158055882444-prompt.txt",
+          "ref": {
+            "name": "job-158055882444-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 22080,
+            "digest": "sha256:c5fe554395ec6eac9a78321753b0ba5f4e86fa28d4f4107fc99b3f6777fad8f7"
+          }
+        },
+        {
+          "event_id": "evt-33a329d0c95b3c373f8fe274cf8a81af",
+          "member": "public/job-158055882444-session.json",
+          "ref": {
+            "name": "job-158055882444-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 1765,
+            "digest": "sha256:ab8a7ae16d1eef2427dd67f47a975243beaac680461a8c26967cc76c1846ad5f"
+          }
+        },
+        {
+          "event_id": "evt-33a329d0c95b3c373f8fe274cf8a81af",
+          "member": "public/job-158055882444-retry-session.json",
+          "ref": {
+            "name": "job-158055882444-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 4613,
+            "digest": "sha256:d6a7ac4f11b2ebe54bb35ca090aa79b55ad9974025b4ae91b9e1ab6dd195c0c9"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -28862,6 +28911,22 @@
         "head_sha": "9be3e25fe1a4390e7e84fe17bf6d07ddee0356d6",
         "workflow_path": ".github/workflows/release-content-to-candidate.yml",
         "evidence_digest": "sha256:6d7af994d17fae8272041c4189fa22fb8b71ded039855950c8743d6dd180ed84"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+          "observation_ref": "scan:scan-51227176569:snapcrafters/ffmpeg-2404-sdk",
+          "observed_at": "2026-12-23T02:22:10Z",
+          "assessment_id": "classification-939bb3dbbb54a98e052702c142370bb9",
+          "policy_revision": "triage-v23",
+          "run_id": 48385443604,
+          "run_attempt": 44,
+          "head_sha": "9be3e25fe1a4390e7e84fe17bf6d07ddee0356d6",
+          "workflow_path": ".github/workflows/release-content-to-candidate.yml",
+          "evidence_digest": "sha256:6d7af994d17fae8272041c4189fa22fb8b71ded039855950c8743d6dd180ed84"
+        },
+        "disposition": "transient",
+        "confidence": 0.9
       }
     },
     {
@@ -41667,6 +41732,27 @@
       }
     },
     {
+      "id": "action-scan-c2cc4092ac1a190cbdd302bcc77e85d0",
+      "kind": "rerun",
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+      "operation_id": "op-scan-51227176569",
+      "title": "Rerun the failed workflow",
+      "summary": "Step “🚢 Release to latest/candidate” failed. Process completed with exit code 1.",
+      "state": "pending",
+      "binding_hash": "sha256:c2cc4092ac1a190cbdd302bcc77e85d05c1873eb15738e9fb637a9343b080433",
+      "created_at": "2026-12-09T21:00:55Z",
+      "evidence_stale": false,
+      "effect": {
+        "run": {
+          "repository": "snapcrafters/ffmpeg-2404-sdk",
+          "run_id": 48385443604,
+          "run_attempt": 44
+        },
+        "head_sha": "9be3e25fe1a4390e7e84fe17bf6d07ddee0356d6"
+      }
+    },
+    {
       "id": "action-scan-c2e07ea7897a6d9af01b77aae927aa9c",
       "kind": "rerun",
       "repository": "snapcrafters/get-iplayer",
@@ -43385,26 +43471,6 @@
     }
   ],
   "audit": [
-    {
-      "event_id": "evt-f691a7435a3355cdf03d3a14035fdf59",
-      "recorded_at": "2026-12-03T21:08:36.107376147Z",
-      "operation_id": "op-auto-apply-27f4526a8c95a88f02074486580dd5e2",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/jenkins",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-27f4526a8c95a88f02074486580dd5e2",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47202423630,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47202423630/attempts/1",
-      "reason": "rerun requested for failed attempt 2"
-    },
     {
       "event_id": "evt-0d94f4859e04c505336e856253107415",
       "recorded_at": "2026-12-03T21:09:22.718097252Z",
@@ -52851,6 +52917,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/51227176569/attempts/1"
+    },
+    {
+      "event_id": "evt-33a329d0c95b3c373f8fe274cf8a81af",
+      "recorded_at": "2026-12-23T02:29:28.610743181Z",
+      "operation_id": "op-classify-7e7b37765214ed17c769b5c58397ff6e",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/ffmpeg-2404-sdk",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51227176569,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/51227176569/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }

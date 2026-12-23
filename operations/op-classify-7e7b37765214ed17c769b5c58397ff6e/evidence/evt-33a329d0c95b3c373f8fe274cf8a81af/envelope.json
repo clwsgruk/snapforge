@@ -1,0 +1,61 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-33a329d0c95b3c373f8fe274cf8a81af",
+  "operation_id": "op-classify-7e7b37765214ed17c769b5c58397ff6e",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 51227176569,
+    "run_attempt": 1
+  },
+  "status": "succeeded",
+  "outcome": "completed",
+  "reason": "Sandboxed triage assessed the reserved failed attempt.",
+  "occurred_at": "2026-12-23T02:28:45.500065084Z",
+  "subject": {
+    "repository": "snapcrafters/ffmpeg-2404-sdk",
+    "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "classification": {
+    "source": {
+      "finding_id": "finding-038ab0ba554ec61ac2e1feb8f210ed0b",
+      "observation_ref": "scan:scan-51227176569:snapcrafters/ffmpeg-2404-sdk",
+      "observed_at": "2026-12-23T02:22:10Z",
+      "assessment_id": "classification-939bb3dbbb54a98e052702c142370bb9",
+      "policy_revision": "triage-v23",
+      "run_id": 48385443604,
+      "run_attempt": 44,
+      "head_sha": "9be3e25fe1a4390e7e84fe17bf6d07ddee0356d6",
+      "workflow_path": ".github/workflows/release-content-to-candidate.yml",
+      "evidence_digest": "sha256:6d7af994d17fae8272041c4189fa22fb8b71ded039855950c8743d6dd180ed84"
+    },
+    "disposition": "transient",
+    "confidence": 0.9
+  },
+  "public_evidence": [
+    {
+      "name": "job-158055882444-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 22080,
+      "digest": "sha256:c5fe554395ec6eac9a78321753b0ba5f4e86fa28d4f4107fc99b3f6777fad8f7"
+    },
+    {
+      "name": "job-158055882444-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 1765,
+      "digest": "sha256:ab8a7ae16d1eef2427dd67f47a975243beaac680461a8c26967cc76c1846ad5f"
+    },
+    {
+      "name": "job-158055882444-retry-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 4613,
+      "digest": "sha256:d6a7ac4f11b2ebe54bb35ca090aa79b55ad9974025b4ae91b9e1ab6dd195c0c9"
+    }
+  ]
+}
