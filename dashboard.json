@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-23T18:04:37.358883169Z",
+  "generated_at": "2026-12-23T18:08:00.37125405Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -8973,20 +8973,17 @@
       "created_at": "2026-12-23T18:02:05Z"
     },
     {
-      "id": "classification-658264f36a5a2ad1b19cb847f7ba1a92",
+      "id": "classification-55c6d293a9cfa8a6cbe25103ab5ebd71",
       "finding_id": "finding-fe366839c31aa0dbca2a95e681a59bab",
       "repository": "snapcrafters/pyradio",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/pyradio/actions/runs/51389400018/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 158779717039 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/pyradio/actions/runs/51389400018/job/158779717039",
-        "[log line 1, operation 1] 2026-12-23T17:04:14.2182117Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-23T17:04:14.2200732Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-0c14d5b8a370901a29afd58b0073882c/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-23T18:02:49Z"
@@ -27568,15 +27565,56 @@
     {
       "id": "op-classify-0c14d5b8a370901a29afd58b0073882c",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/pyradio",
         "finding_id": "finding-fe366839c31aa0dbca2a95e681a59bab"
       },
       "created_at": "2026-12-23T18:03:22Z",
-      "updated_at": "2026-12-23T18:03:22Z",
+      "updated_at": "2026-12-23T18:07:17.482767481Z",
+      "completed_at": "2026-12-23T18:07:17.482767481Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 51401251819,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-23T18:07:17.482767481Z",
+          "completed_at": "2026-12-23T18:07:17.482767481Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-60ac385b440b7d26905be5f8697c1124",
+          "member": "public/job-158779717039-prompt.txt",
+          "ref": {
+            "name": "job-158779717039-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 14601,
+            "digest": "sha256:17ffb229ae498f3e7a655d07b29d586cc27a792a6806e8eccd27924ea6bd292d"
+          }
+        },
+        {
+          "event_id": "evt-60ac385b440b7d26905be5f8697c1124",
+          "member": "public/job-158779717039-session.json",
+          "ref": {
+            "name": "job-158779717039-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 6953,
+            "digest": "sha256:50308c67628b813ed9fc7c917c6a0609ccf27b679b506caee2f5788d6fee6583"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -27597,6 +27635,22 @@
         "head_sha": "61000a9998855522d497caedf9e303affc9bb1cb",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:c42f1c3b363418ee6b952986b76f4e459f17d093b52dea640792a8fff8c40bad"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-fe366839c31aa0dbca2a95e681a59bab",
+          "observation_ref": "scan:scan-51401251819:snapcrafters/pyradio",
+          "observed_at": "2026-12-23T18:02:49Z",
+          "assessment_id": "classification-658264f36a5a2ad1b19cb847f7ba1a92",
+          "policy_revision": "triage-v23",
+          "run_id": 51389400018,
+          "run_attempt": 1,
+          "head_sha": "61000a9998855522d497caedf9e303affc9bb1cb",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:c42f1c3b363418ee6b952986b76f4e459f17d093b52dea640792a8fff8c40bad"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -44414,26 +44468,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-f6b0138fd36d5a8ea6c16572d2721dee",
-      "recorded_at": "2026-12-04T09:06:38.859279519Z",
-      "operation_id": "op-auto-apply-f45a38596ff3296ed98cf0e033805e6f",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/terraform",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-f45a38596ff3296ed98cf0e033805e6f",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47302618415,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47302618415/attempts/1",
-      "reason": "rerun requested for failed attempt 3"
-    },
-    {
       "event_id": "evt-02d412f0328f3e44fcf7c13b032813c1",
       "recorded_at": "2026-12-04T09:07:24.03406668Z",
       "operation_id": "op-auto-apply-b5a0cbd179f7c3ef5e3c209558f362fb",
@@ -53866,6 +53900,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/51401251819/attempts/1"
+    },
+    {
+      "event_id": "evt-60ac385b440b7d26905be5f8697c1124",
+      "recorded_at": "2026-12-23T18:08:00.37125405Z",
+      "operation_id": "op-classify-0c14d5b8a370901a29afd58b0073882c",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/pyradio",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51401251819,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/51401251819/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }

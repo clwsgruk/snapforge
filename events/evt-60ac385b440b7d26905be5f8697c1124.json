@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-60ac385b440b7d26905be5f8697c1124",
+  "payload_digest": "sha256:ed4861930d437d2d297fef21a5cd9e8f64079f1e6deb974946529899eef6fd13",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-60ac385b440b7d26905be5f8697c1124",
+    "recorded_at": "2026-12-23T18:08:00.37125405Z",
+    "operation_id": "op-classify-0c14d5b8a370901a29afd58b0073882c",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/pyradio",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 51401251819,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/51401251819/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
