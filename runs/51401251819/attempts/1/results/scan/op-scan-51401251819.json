@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 17692715839,
+    "payload_digest": "sha256:281cd28c51dfd1ad0246ef054e1052f4ae0c66154add50e80470cdf4703418bb",
+    "operation_id": "op-scan-51401251819",
+    "phase": "scan",
+    "run_id": 51401251819,
+    "run_attempt": 1
+  },
+  "event_id": "evt-130c1fc342149ebdccfc7923f95fd2c0",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-0c14d5b8a370901a29afd58b0073882c",
+        "repository": "snapcrafters/pyradio",
+        "route": "classify"
+      }
+    ]
+  }
+}
