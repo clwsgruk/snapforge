@@ -1,0 +1,27 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "owner": {
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 51350414047,
+      "run_attempt": 1
+    },
+    "ref": "refs/heads/main"
+  },
+  "repairs": {
+    "include": []
+  },
+  "effects": {
+    "include": [
+      {
+        "id": "op-auto-apply-a59f2230179da6cda377b0c32e3843d0",
+        "repository": "snapcrafters/ruff",
+        "route": "rerun"
+      }
+    ]
+  },
+  "already_owned": 0,
+  "deferred": 0,
+  "missing_verdict": 0
+}
