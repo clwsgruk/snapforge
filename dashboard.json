@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-23T00:03:51.956047196Z",
+  "generated_at": "2026-12-23T00:04:45.983911617Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -9269,6 +9269,38 @@
           "run_attempt": 1
         },
         "ref": "refs/heads/gha"
+      }
+    },
+    {
+      "id": "op-auto-apply-088e03817f9697d0c1cee8a6c2ecdcad",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/simplenote",
+        "finding_id": "finding-b59b7a8d8ad7c7aeb4fd3912106538e4",
+        "action_id": "action-scan-c8992a5b1d3a30367cb12b3588a8a3e5"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51203565137"
+      },
+      "request_id": "req-auto-088e03817f9697d0c1cee8a6c2ecdcad",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-c8992a5b1d3a30367cb12b3588a8a3e5",
+        "expected_binding": "sha256:c8992a5b1d3a30367cb12b3588a8a3e513ae9ebf6356c68567ec75289267f88d"
+      },
+      "created_at": "2026-12-23T00:04:45.983911617Z",
+      "updated_at": "2026-12-23T00:04:45.983911617Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51203565137,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
       }
     },
     {
@@ -41776,7 +41808,9 @@
       "operation_id": "op-scan-51203565137",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-088e03817f9697d0c1cee8a6c2ecdcad",
+      "submitted_at": "2026-12-23T00:04:45.983911617Z",
       "binding_hash": "sha256:c8992a5b1d3a30367cb12b3588a8a3e513ae9ebf6356c68567ec75289267f88d",
       "created_at": "2026-12-23T00:02:44Z",
       "evidence_stale": false,
