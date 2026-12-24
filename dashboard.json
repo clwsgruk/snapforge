@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-24T20:04:16.47260395Z",
+  "generated_at": "2026-12-24T20:04:59.590345196Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -16434,6 +16434,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47670394085,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-5c3e02cd4c4c944a8e8ee3853f40d051",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/discord",
+        "finding_id": "finding-2321b244e9353c642c58c3bf21f28d89",
+        "action_id": "action-scan-0911a52b7a1de776ee82152f1f85e925"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51657645403"
+      },
+      "request_id": "req-auto-5c3e02cd4c4c944a8e8ee3853f40d051",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-0911a52b7a1de776ee82152f1f85e925",
+        "expected_binding": "sha256:0911a52b7a1de776ee82152f1f85e9251fef832a65fe883a282048ec2abc18c9"
+      },
+      "created_at": "2026-12-24T20:04:59.590345196Z",
+      "updated_at": "2026-12-24T20:04:59.590345196Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51657645403,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -39078,7 +39110,9 @@
       "operation_id": "op-scan-51657645403",
       "title": "Notify the operator",
       "summary": "Call for testing `discord` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-5c3e02cd4c4c944a8e8ee3853f40d051",
+      "submitted_at": "2026-12-24T20:04:59.590345196Z",
       "binding_hash": "sha256:0911a52b7a1de776ee82152f1f85e9251fef832a65fe883a282048ec2abc18c9",
       "created_at": "2026-12-23T18:01:58Z",
       "evidence_stale": false,
