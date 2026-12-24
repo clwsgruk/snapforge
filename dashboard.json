@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-24T17:25:40.277360591Z",
+  "generated_at": "2026-12-24T17:26:24.074209382Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -22583,7 +22583,9 @@
     {
       "id": "op-auto-apply-a77d412c616fb556218804073eadec9d",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "rerun requested for failed attempt 1",
       "subject": {
         "repository": "snapcrafters/helm",
         "finding_id": "finding-c5a40d9a9ded9c0087332c2e4b0c6c45",
@@ -22599,9 +22601,37 @@
         "expected_binding": "sha256:749eaf2103e07e51161d04439d15a0aac0fa01cf9a5dcfe734bca046d5b4a2f3"
       },
       "created_at": "2026-12-24T17:24:01.072085882Z",
-      "updated_at": "2026-12-24T17:24:01.072085882Z",
+      "updated_at": "2026-12-24T17:24:51.652387075Z",
+      "completed_at": "2026-12-24T17:24:51.652387075Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 51632547717,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-24T17:24:51.652387075Z",
+          "completed_at": "2026-12-24T17:24:51.652387075Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "rerun",
+          "repository": "snapcrafters/helm",
+          "url": "https://github.com/snapcrafters/helm/actions/runs/51628805605/attempts/1",
+          "target_run": {
+            "repository": "snapcrafters/helm",
+            "run_id": 51628805605,
+            "run_attempt": 1
+          },
+          "recorded_at": "2026-12-24T17:24:51.652387075Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -41992,7 +42022,7 @@
       "operation_id": "op-scan-51632547717",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 22.",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-a77d412c616fb556218804073eadec9d",
       "submitted_at": "2026-12-24T17:24:01.072085882Z",
       "binding_hash": "sha256:749eaf2103e07e51161d04439d15a0aac0fa01cf9a5dcfe734bca046d5b4a2f3",
@@ -46084,26 +46114,6 @@
     }
   ],
   "audit": [
-    {
-      "event_id": "evt-303b17538b9fcdae4361a49bf0fbdc2a",
-      "recorded_at": "2026-12-04T14:50:02.05200438Z",
-      "operation_id": "op-auto-apply-d96c95ca2a2b83a1e6046e58ada8dcf1",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/ruff",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-d96c95ca2a2b83a1e6046e58ada8dcf1",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47356805328,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47356805328/attempts/1",
-      "reason": "rerun requested for failed attempt 41"
-    },
     {
       "event_id": "evt-968e521196c7cc94961dd793019dc5b0",
       "recorded_at": "2026-12-04T14:50:50.316500887Z",
@@ -55509,6 +55519,26 @@
       "status": "succeeded",
       "outcome": "completed",
       "request_id": "req-auto-43caf2a7d74f47da5ee3a9551d5b4f40",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51632547717,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/51632547717/attempts/1",
+      "reason": "rerun requested for failed attempt 1"
+    },
+    {
+      "event_id": "evt-d17fd2f530fd5c2833fab275ceac91b1",
+      "recorded_at": "2026-12-24T17:26:24.074209382Z",
+      "operation_id": "op-auto-apply-a77d412c616fb556218804073eadec9d",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/helm",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-a77d412c616fb556218804073eadec9d",
       "run": {
         "repository": "clwsgruk/snapforge",
         "workflow": "monitor.yaml",
