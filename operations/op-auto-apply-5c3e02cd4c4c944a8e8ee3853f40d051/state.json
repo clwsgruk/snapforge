@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-5c3e02cd4c4c944a8e8ee3853f40d051",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/discord",
       "finding_id": "finding-2321b244e9353c642c58c3bf21f28d89",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:0911a52b7a1de776ee82152f1f85e9251fef832a65fe883a282048ec2abc18c9"
     },
     "created_at": "2026-12-24T20:04:59.590345196Z",
-    "updated_at": "2026-12-24T20:04:59.590345196Z",
+    "updated_at": "2026-12-24T20:05:42.261666004Z",
+    "completed_at": "2026-12-24T20:05:42.261666004Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51657645403,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-24T20:05:42.261666004Z",
+        "completed_at": "2026-12-24T20:05:42.261666004Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/discord",
+        "url": "https://github.com/snapcrafters/discord/issues/409",
+        "number": 409,
+        "recorded_at": "2026-12-24T20:05:42.261666004Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-7df1da271f9c17ba8e4ba98cd91cafdd",
+      "payload_digest": "sha256:8323e512b997bfef09a8ff76d4b531dd3505045bd4db276ce9701b3d0b93670b",
+      "occurred_at": "2026-12-24T20:05:42.261666004Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-7df1da271f9c17ba8e4ba98cd91cafdd"
 }

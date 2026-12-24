@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-24T20:04:59.590345196Z",
+  "generated_at": "2026-12-24T20:06:29.51464116Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -16442,7 +16442,9 @@
     {
       "id": "op-auto-apply-5c3e02cd4c4c944a8e8ee3853f40d051",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "FYI comment posted after cooldown and participation checks",
       "subject": {
         "repository": "snapcrafters/discord",
         "finding_id": "finding-2321b244e9353c642c58c3bf21f28d89",
@@ -16458,9 +16460,33 @@
         "expected_binding": "sha256:0911a52b7a1de776ee82152f1f85e9251fef832a65fe883a282048ec2abc18c9"
       },
       "created_at": "2026-12-24T20:04:59.590345196Z",
-      "updated_at": "2026-12-24T20:04:59.590345196Z",
+      "updated_at": "2026-12-24T20:05:42.261666004Z",
+      "completed_at": "2026-12-24T20:05:42.261666004Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 51657645403,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-24T20:05:42.261666004Z",
+          "completed_at": "2026-12-24T20:05:42.261666004Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "comment",
+          "repository": "snapcrafters/discord",
+          "url": "https://github.com/snapcrafters/discord/issues/409",
+          "number": 409,
+          "recorded_at": "2026-12-24T20:05:42.261666004Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -39110,7 +39136,7 @@
       "operation_id": "op-scan-51657645403",
       "title": "Notify the operator",
       "summary": "Call for testing `discord` on channel `latest/candidate`",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-5c3e02cd4c4c944a8e8ee3853f40d051",
       "submitted_at": "2026-12-24T20:04:59.590345196Z",
       "binding_hash": "sha256:0911a52b7a1de776ee82152f1f85e9251fef832a65fe883a282048ec2abc18c9",
@@ -46165,26 +46191,6 @@
     }
   ],
   "audit": [
-    {
-      "event_id": "evt-6974a3cf3fb4dbc77692e3a6a5491171",
-      "recorded_at": "2026-12-04T14:51:34.020420039Z",
-      "operation_id": "op-auto-apply-b492ce5b66cee3471eadf8e847eda582",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/flightgear",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-b492ce5b66cee3471eadf8e847eda582",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47356805328,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47356805328/attempts/1",
-      "reason": "rerun requested for failed attempt 5"
-    },
     {
       "event_id": "evt-01f68dcb83a8d73c7ef627b35ce51474",
       "recorded_at": "2026-12-04T18:01:09.897508928Z",
@@ -55595,6 +55601,26 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/51657645403/attempts/1"
+    },
+    {
+      "event_id": "evt-7df1da271f9c17ba8e4ba98cd91cafdd",
+      "recorded_at": "2026-12-24T20:06:29.51464116Z",
+      "operation_id": "op-auto-apply-5c3e02cd4c4c944a8e8ee3853f40d051",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/discord",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-5c3e02cd4c4c944a8e8ee3853f40d051",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51657645403,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/51657645403/attempts/1",
+      "reason": "FYI comment posted after cooldown and participation checks"
     }
   ]
 }
