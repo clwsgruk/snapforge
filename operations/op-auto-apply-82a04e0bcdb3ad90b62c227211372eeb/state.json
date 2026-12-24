@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-82a04e0bcdb3ad90b62c227211372eeb",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/simplenote",
       "finding_id": "finding-a91dcd554f23d4738198cf4355840de0",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:633aeeb362b043221794a92d2141195aa5f6b44623aff633a6f1197c2eb2b3d0"
     },
     "created_at": "2026-12-24T16:04:53.498226597Z",
-    "updated_at": "2026-12-24T16:04:53.498226597Z",
+    "updated_at": "2026-12-24T16:05:38.793215687Z",
+    "completed_at": "2026-12-24T16:05:38.793215687Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51620295019,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-24T16:05:38.793215687Z",
+        "completed_at": "2026-12-24T16:05:38.793215687Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/simplenote",
+        "url": "https://github.com/snapcrafters/simplenote/issues/51",
+        "number": 51,
+        "recorded_at": "2026-12-24T16:05:38.793215687Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-992f851bce13bc619db0921f1c3052ae",
+      "payload_digest": "sha256:31dcde638d904caf4a66678a6edcdb258b152e10fb3ecaef324b230df8dff0de",
+      "occurred_at": "2026-12-24T16:05:38.793215687Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-992f851bce13bc619db0921f1c3052ae"
 }
