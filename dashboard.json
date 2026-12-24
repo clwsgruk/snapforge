@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-24T17:18:43.561961723Z",
+  "generated_at": "2026-12-24T17:23:18.958626641Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -9290,20 +9290,17 @@
       "created_at": "2026-12-24T17:16:59Z"
     },
     {
-      "id": "classification-45c282d05a5b593c97a3fecf60db9a36",
+      "id": "classification-ef7ca2d6f397e5a80a3dbee9b56e9690",
       "finding_id": "finding-30363b6e4538a02ff251c6ce16665caa",
       "repository": "snapcrafters/jenkins",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/jenkins/actions/runs/51630870771/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 159589552049 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/jenkins/actions/runs/51630870771/job/159589552049",
-        "[log line 1, operation 1] 2026-12-24T17:05:55.3522404Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-24T17:05:55.3539643Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-4f3ec00c9b6287a5217c9acf137a6973/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-24T17:17:04Z"
@@ -30157,15 +30154,67 @@
     {
       "id": "op-classify-4f3ec00c9b6287a5217c9acf137a6973",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/jenkins",
         "finding_id": "finding-30363b6e4538a02ff251c6ce16665caa"
       },
       "created_at": "2026-12-24T17:17:57Z",
-      "updated_at": "2026-12-24T17:17:57Z",
+      "updated_at": "2026-12-24T17:22:30.030491204Z",
+      "completed_at": "2026-12-24T17:22:30.030491204Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 51632547717,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-24T17:22:30.030491204Z",
+          "completed_at": "2026-12-24T17:22:30.030491204Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-906b7545f285ba3ea7e44d5a01dfb685",
+          "member": "public/job-159589552049-prompt.txt",
+          "ref": {
+            "name": "job-159589552049-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 14361,
+            "digest": "sha256:93cb0cc33fa74048746f09a788d6d7fedd5cebd16abcce42e3347442c16dda7f"
+          }
+        },
+        {
+          "event_id": "evt-906b7545f285ba3ea7e44d5a01dfb685",
+          "member": "public/job-159589552049-session.json",
+          "ref": {
+            "name": "job-159589552049-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 747,
+            "digest": "sha256:d62a048a374ac90e2d6f3f995333c345a1b4fef2b534072abfccf0687022b519"
+          }
+        },
+        {
+          "event_id": "evt-906b7545f285ba3ea7e44d5a01dfb685",
+          "member": "public/job-159589552049-retry-session.json",
+          "ref": {
+            "name": "job-159589552049-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 4285,
+            "digest": "sha256:04375191f0b1528badbca77079700e8af991f436a87ac9d8638bffc26dfe47fb"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -30186,6 +30235,22 @@
         "head_sha": "e5c1cac56ba5cec35db87b528f7551fe2d709e33",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:f4aa67a653849dba89d1ab2cb06f3975fde888600b826349cae9a226af05c638"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-30363b6e4538a02ff251c6ce16665caa",
+          "observation_ref": "scan:scan-51632547717:snapcrafters/jenkins",
+          "observed_at": "2026-12-24T17:17:04Z",
+          "assessment_id": "classification-45c282d05a5b593c97a3fecf60db9a36",
+          "policy_revision": "triage-v23",
+          "run_id": 51630870771,
+          "run_attempt": 1,
+          "head_sha": "e5c1cac56ba5cec35db87b528f7551fe2d709e33",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:f4aa67a653849dba89d1ab2cb06f3975fde888600b826349cae9a226af05c638"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -45922,26 +45987,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-0458b0d92520d274544eefcc11a3f245",
-      "recorded_at": "2026-12-04T14:48:30.447388452Z",
-      "operation_id": "op-auto-apply-e597708f8c015f52d321909cc2938ab5",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/terraform",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-e597708f8c015f52d321909cc2938ab5",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47356805328,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47356805328/attempts/1",
-      "reason": "rerun requested for failed attempt 6"
-    },
-    {
       "event_id": "evt-d6652aad238c07fe08fa34b24e213acb",
       "recorded_at": "2026-12-04T14:49:13.687613128Z",
       "operation_id": "op-auto-apply-7e1efc32ace7494d9eb9af22429bbc93",
@@ -55355,6 +55400,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/51632547717/attempts/1"
+    },
+    {
+      "event_id": "evt-906b7545f285ba3ea7e44d5a01dfb685",
+      "recorded_at": "2026-12-24T17:23:18.958626641Z",
+      "operation_id": "op-classify-4f3ec00c9b6287a5217c9acf137a6973",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/jenkins",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51632547717,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/51632547717/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
