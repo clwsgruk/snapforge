@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-scan-51580602163",
+    "kind": "scan",
+    "status": "succeeded",
+    "outcome": "completed",
+    "created_at": "2026-12-24T12:03:36Z",
+    "updated_at": "2026-12-24T12:03:36Z",
+    "completed_at": "2026-12-24T12:03:36Z",
+    "operator_retry_allowed": false,
+    "phases": [
+      {
+        "name": "scan",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51580602163,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-24T12:03:36Z",
+        "completed_at": "2026-12-24T12:03:36Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "event_id": "evt-bedcf694ae352a2fe1bdf2d177f6582c",
+      "payload_digest": "sha256:c9c4b185c2d0124465c4b48ee06c668a4b986476f1f1df1767b947c813244bdc",
+      "occurred_at": "2026-12-24T12:03:36Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-bedcf694ae352a2fe1bdf2d177f6582c"
+}
