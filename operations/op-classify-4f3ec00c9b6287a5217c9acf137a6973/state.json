@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-4f3ec00c9b6287a5217c9acf137a6973",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/jenkins",
+      "finding_id": "finding-30363b6e4538a02ff251c6ce16665caa"
+    },
+    "created_at": "2026-12-24T17:17:57Z",
+    "updated_at": "2026-12-24T17:17:57Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 51632547717,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-30363b6e4538a02ff251c6ce16665caa",
+      "observation_ref": "scan:scan-51632547717:snapcrafters/jenkins",
+      "observed_at": "2026-12-24T17:17:04Z",
+      "assessment_id": "classification-45c282d05a5b593c97a3fecf60db9a36",
+      "policy_revision": "triage-v23",
+      "run_id": 51630870771,
+      "run_attempt": 1,
+      "head_sha": "e5c1cac56ba5cec35db87b528f7551fe2d709e33",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:f4aa67a653849dba89d1ab2cb06f3975fde888600b826349cae9a226af05c638"
+    }
+  },
+  "events": []
+}
