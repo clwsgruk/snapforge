@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-24T17:23:18.958626641Z",
+  "generated_at": "2026-12-24T17:24:01.072085882Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -14855,6 +14855,38 @@
       }
     },
     {
+      "id": "op-auto-apply-43caf2a7d74f47da5ee3a9551d5b4f40",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-a3f139a659217719ff20ed3915685ef6",
+        "action_id": "action-scan-7aa93caabc270a67f0ebfac5e3d4532e"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51632547717"
+      },
+      "request_id": "req-auto-43caf2a7d74f47da5ee3a9551d5b4f40",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-7aa93caabc270a67f0ebfac5e3d4532e",
+        "expected_binding": "sha256:7aa93caabc270a67f0ebfac5e3d4532e2801593ac26b5cbde2e23954821fe30f"
+      },
+      "created_at": "2026-12-24T17:24:01.072085882Z",
+      "updated_at": "2026-12-24T17:24:01.072085882Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51632547717,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-43e304a21cced5dfe402bbb57c0c474e",
       "kind": "apply",
       "status": "succeeded",
@@ -22513,6 +22545,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 49972229189,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-a77d412c616fb556218804073eadec9d",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/helm",
+        "finding_id": "finding-c5a40d9a9ded9c0087332c2e4b0c6c45",
+        "action_id": "action-scan-749eaf2103e07e51161d04439d15a0aa"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51632547717"
+      },
+      "request_id": "req-auto-a77d412c616fb556218804073eadec9d",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-749eaf2103e07e51161d04439d15a0aa",
+        "expected_binding": "sha256:749eaf2103e07e51161d04439d15a0aac0fa01cf9a5dcfe734bca046d5b4a2f3"
+      },
+      "created_at": "2026-12-24T17:24:01.072085882Z",
+      "updated_at": "2026-12-24T17:24:01.072085882Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51632547717,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -41898,7 +41962,9 @@
       "operation_id": "op-scan-51632547717",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 22.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-a77d412c616fb556218804073eadec9d",
+      "submitted_at": "2026-12-24T17:24:01.072085882Z",
       "binding_hash": "sha256:749eaf2103e07e51161d04439d15a0aac0fa01cf9a5dcfe734bca046d5b4a2f3",
       "created_at": "2026-12-22T18:02:18Z",
       "evidence_stale": false,
@@ -42108,7 +42174,9 @@
       "operation_id": "op-scan-51632547717",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 1.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-43caf2a7d74f47da5ee3a9551d5b4f40",
+      "submitted_at": "2026-12-24T17:24:01.072085882Z",
       "binding_hash": "sha256:7aa93caabc270a67f0ebfac5e3d4532e2801593ac26b5cbde2e23954821fe30f",
       "created_at": "2026-12-19T16:02:44Z",
       "evidence_stale": false,
