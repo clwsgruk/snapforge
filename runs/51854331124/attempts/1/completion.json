@@ -1,0 +1,15 @@
+{
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 51854331124,
+    "run_attempt": 1
+  },
+  "recorded_by": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 51854331124,
+    "run_attempt": 1
+  },
+  "recorded_at": "2026-12-25T22:09:12.045985229Z"
+}
