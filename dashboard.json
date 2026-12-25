@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-25T19:53:31.080934995Z",
+  "generated_at": "2026-12-25T19:54:22.35353992Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -15435,6 +15435,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 47655367056,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-4892860d3edb337c866c6a2e07606def",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/helm",
+        "finding_id": "finding-c5a40d9a9ded9c0087332c2e4b0c6c45",
+        "action_id": "action-scan-c74dcbe191b42eb7afe10fbd8f0dbdbb"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51839099225"
+      },
+      "request_id": "req-auto-4892860d3edb337c866c6a2e07606def",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-c74dcbe191b42eb7afe10fbd8f0dbdbb",
+        "expected_binding": "sha256:c74dcbe191b42eb7afe10fbd8f0dbdbb03e925372802a603b3de8dbe4a4d06a6"
+      },
+      "created_at": "2026-12-25T19:54:22.35353992Z",
+      "updated_at": "2026-12-25T19:54:22.35353992Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51839099225,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -45556,7 +45588,9 @@
       "operation_id": "op-scan-51839099225",
       "title": "Rerun the failed workflow",
       "summary": "Step “🔄 Sync version with upstream” failed. Process completed with exit code 22.",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-4892860d3edb337c866c6a2e07606def",
+      "submitted_at": "2026-12-25T19:54:22.35353992Z",
       "binding_hash": "sha256:c74dcbe191b42eb7afe10fbd8f0dbdbb03e925372802a603b3de8dbe4a4d06a6",
       "created_at": "2026-12-22T18:02:18Z",
       "evidence_stale": false,
