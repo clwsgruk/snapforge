@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-26T23:43:35.985784925Z",
+  "generated_at": "2026-12-26T23:44:25.991426433Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -9874,6 +9874,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 48076438069,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-01083e30184ba5322a6c0335cd299451",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-9d5c623446691c75471cfc62c7bb8459"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-52026293398"
+      },
+      "request_id": "req-auto-01083e30184ba5322a6c0335cd299451",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-9d5c623446691c75471cfc62c7bb8459",
+        "expected_binding": "sha256:9d5c623446691c75471cfc62c7bb84596b7c31738a32f81141526c506a1ea94e"
+      },
+      "created_at": "2026-12-26T23:44:25.991426433Z",
+      "updated_at": "2026-12-26T23:44:25.991426433Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52026293398,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -45222,7 +45254,9 @@
       "operation_id": "op-scan-52026293398",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-01083e30184ba5322a6c0335cd299451",
+      "submitted_at": "2026-12-26T23:44:25.991426433Z",
       "binding_hash": "sha256:9d5c623446691c75471cfc62c7bb84596b7c31738a32f81141526c506a1ea94e",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
