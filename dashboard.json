@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-26T12:04:13.972280848Z",
+  "generated_at": "2026-12-26T12:05:01.447335403Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -23080,6 +23080,38 @@
       }
     },
     {
+      "id": "op-auto-apply-a2c7080d568c96a5eddda6a16a72ec90",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-b81ec66688a664d48fb89717e3e5d239",
+        "action_id": "action-scan-99ea2befd5e42ca7a1c565ec771e2b84"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-51944664416"
+      },
+      "request_id": "req-auto-a2c7080d568c96a5eddda6a16a72ec90",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-99ea2befd5e42ca7a1c565ec771e2b84",
+        "expected_binding": "sha256:99ea2befd5e42ca7a1c565ec771e2b8446aec5fbf3e720d9964d6d958cc580e2"
+      },
+      "created_at": "2026-12-26T12:05:01.447335403Z",
+      "updated_at": "2026-12-26T12:05:01.447335403Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 51944664416,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-a349c696833dca3d747a520dabe74ec7",
       "kind": "apply",
       "status": "succeeded",
@@ -44694,7 +44726,9 @@
       "operation_id": "op-scan-51944664416",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404-sdk to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-a2c7080d568c96a5eddda6a16a72ec90",
+      "submitted_at": "2026-12-26T12:05:01.447335403Z",
       "binding_hash": "sha256:99ea2befd5e42ca7a1c565ec771e2b8446aec5fbf3e720d9964d6d958cc580e2",
       "created_at": "2026-12-25T06:01:10Z",
       "evidence_stale": false,
