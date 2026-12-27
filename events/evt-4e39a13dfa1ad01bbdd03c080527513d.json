@@ -1,0 +1,25 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-4e39a13dfa1ad01bbdd03c080527513d",
+  "payload_digest": "sha256:b8489fef68bf44838d6f09b91c6d8716001c33165d827b5e8b065f6d7f1aedca",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-4e39a13dfa1ad01bbdd03c080527513d",
+    "recorded_at": "2026-12-27T19:01:05.209286549Z",
+    "operation_id": "op-classify-97452f7312413919af0b15e7ba935305",
+    "kind": "classify",
+    "action": "classify.succeeded",
+    "repository": "snapcrafters/signal-desktop",
+    "actor": "github-actions[bot]",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "monitor.yaml",
+      "run_id": 52155474186,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/52155474186/attempts/1",
+    "reason": "Sandboxed triage assessed the reserved failed attempt."
+  }
+}
