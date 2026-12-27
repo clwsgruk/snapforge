@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-668e1e3e4399eeaf704ce0caf094a81d",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/ddgr",
       "finding_id": "finding-20df5d92be4f1b96e5d8e6ed19262cf1",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:965376ac0ae37b81bb501bb2491f02652d7d1535cb59cdfba4f80e9d3b9158ea"
     },
     "created_at": "2026-12-27T02:04:34.161749782Z",
-    "updated_at": "2026-12-27T02:04:34.161749782Z",
+    "updated_at": "2026-12-27T02:05:21.033423714Z",
+    "completed_at": "2026-12-27T02:05:21.033423714Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52041505696,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-27T02:05:21.033423714Z",
+        "completed_at": "2026-12-27T02:05:21.033423714Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/ddgr",
+        "url": "https://github.com/snapcrafters/ddgr/issues/21",
+        "number": 21,
+        "recorded_at": "2026-12-27T02:05:21.033423714Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-196dc2bc8c73334ba3080fa308a3dac2",
+      "payload_digest": "sha256:ea06353cab6af946185ce3c7dc54f9dfb0ded6c3c60aa38109c3a0a6bb27c0fe",
+      "occurred_at": "2026-12-27T02:05:21.033423714Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-196dc2bc8c73334ba3080fa308a3dac2"
 }
