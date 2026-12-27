@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-27T12:03:58.514087845Z",
+  "generated_at": "2026-12-27T12:08:39.469419108Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -9740,20 +9740,17 @@
       "created_at": "2026-12-27T05:48:15Z"
     },
     {
-      "id": "classification-d990a0d71d13d231a4ad668817b6ed52",
+      "id": "classification-494174000288b8d0e98ce3e929e27813",
       "finding_id": "finding-3f985c10ca01a1b265fbd122d8725407",
       "repository": "snapcrafters/alacritty",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/alacritty/actions/runs/52088824524/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 161077388786 (📣 Create call for testing): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/alacritty/actions/runs/52088824524/job/161077388786",
-        "[log line 1, operation 1] 2026-12-27T10:15:19.5412609Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-27T10:15:19.5435334Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-cdd162e4af69143729915fc6b679467f/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-27T12:01:34Z"
@@ -33307,15 +33304,56 @@
     {
       "id": "op-classify-cdd162e4af69143729915fc6b679467f",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/alacritty",
         "finding_id": "finding-3f985c10ca01a1b265fbd122d8725407"
       },
       "created_at": "2026-12-27T12:03:09Z",
-      "updated_at": "2026-12-27T12:03:09Z",
+      "updated_at": "2026-12-27T12:07:57.146183153Z",
+      "completed_at": "2026-12-27T12:07:57.146183153Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 52105334966,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-27T12:07:57.146183153Z",
+          "completed_at": "2026-12-27T12:07:57.146183153Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-bd847efc224f829e5647f6698538aeca",
+          "member": "public/job-161077388786-prompt.txt",
+          "ref": {
+            "name": "job-161077388786-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 13943,
+            "digest": "sha256:55ca3e64155a27fcc8adb6bd477ec9fb996a69df30cb05e28b39a435f42f67b5"
+          }
+        },
+        {
+          "event_id": "evt-bd847efc224f829e5647f6698538aeca",
+          "member": "public/job-161077388786-session.json",
+          "ref": {
+            "name": "job-161077388786-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 8595,
+            "digest": "sha256:a746622b680fae6641ca7436730e295cc8ffabc52c243b355bd86b8bc743489e"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -33336,6 +33374,22 @@
         "head_sha": "7ec4c89744f4a1f11057ca4a8509d8a551033118",
         "workflow_path": ".github/workflows/release-to-candidate.yml",
         "evidence_digest": "sha256:70ceefe9069bc46ae856bcc9168805e30a8d87f8e210f35042861605dea6a9e8"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-3f985c10ca01a1b265fbd122d8725407",
+          "observation_ref": "scan:scan-52105334966:snapcrafters/alacritty",
+          "observed_at": "2026-12-27T12:01:34Z",
+          "assessment_id": "classification-d990a0d71d13d231a4ad668817b6ed52",
+          "policy_revision": "triage-v23",
+          "run_id": 52088824524,
+          "run_attempt": 1,
+          "head_sha": "7ec4c89744f4a1f11057ca4a8509d8a551033118",
+          "workflow_path": ".github/workflows/release-to-candidate.yml",
+          "evidence_digest": "sha256:70ceefe9069bc46ae856bcc9168805e30a8d87f8e210f35042861605dea6a9e8"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -48920,26 +48974,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-d109a193ac8bcdd4052b32244e43fe5c",
-      "recorded_at": "2026-12-05T12:08:25.852188202Z",
-      "operation_id": "op-auto-apply-16645cf2d4d95e64d6ece41e8336ba09",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/flightgear",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-16645cf2d4d95e64d6ece41e8336ba09",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47517378082,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47517378082/attempts/1",
-      "reason": "rerun requested for failed attempt 8"
-    },
-    {
       "event_id": "evt-f09bebb16413dda81daf65b39c2eaada",
       "recorded_at": "2026-12-05T12:09:10.588059238Z",
       "operation_id": "op-auto-apply-beba71aeffa08f362cb0cd4045f4e3d7",
@@ -58308,6 +58342,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/52105334966/attempts/1"
+    },
+    {
+      "event_id": "evt-bd847efc224f829e5647f6698538aeca",
+      "recorded_at": "2026-12-27T12:08:39.469419108Z",
+      "operation_id": "op-classify-cdd162e4af69143729915fc6b679467f",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/alacritty",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 52105334966,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/52105334966/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }
