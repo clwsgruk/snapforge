@@ -1,0 +1,38 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "operation": {
+    "id": "op-classify-7fec1bfc8ba57a88aa52cdf32119541e",
+    "kind": "classify",
+    "status": "pending",
+    "subject": {
+      "repository": "snapcrafters/ddgr",
+      "finding_id": "finding-99a219f88790d5f3356281312b34aa8b"
+    },
+    "created_at": "2026-12-28T22:03:22Z",
+    "updated_at": "2026-12-28T22:03:22Z",
+    "operator_retry_allowed": false,
+    "phases": [],
+    "owner": {
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 52394706412,
+        "run_attempt": 1
+      },
+      "ref": "refs/heads/main"
+    },
+    "classification_source": {
+      "finding_id": "finding-99a219f88790d5f3356281312b34aa8b",
+      "observation_ref": "scan:scan-52394706412:snapcrafters/ddgr",
+      "observed_at": "2026-12-28T22:01:59Z",
+      "assessment_id": "classification-1b1fa2571a3460b3a0a811b31975a366",
+      "policy_revision": "triage-v23",
+      "run_id": 52378803495,
+      "run_attempt": 1,
+      "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:680931f20f18f69b6d4562273934c044cd0fb2625a5640df1d1afb1987cdc8d9"
+    }
+  },
+  "events": []
+}

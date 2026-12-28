@@ -1,0 +1,28 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 18090068777,
+    "payload_digest": "sha256:d7874ee803a7566c7822fec98205d78c14d3b808bec9f89f3e249bdd64f997be",
+    "operation_id": "op-scan-52394706412",
+    "phase": "scan",
+    "run_id": 52394706412,
+    "run_attempt": 1
+  },
+  "event_id": "evt-e59598ab6c28f13d1e14294f24e1a053",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-282749b58e49d629904ec9ac27cb8a73",
+        "repository": "snapcrafters/get-iplayer",
+        "route": "classify"
+      },
+      {
+        "id": "op-classify-7fec1bfc8ba57a88aa52cdf32119541e",
+        "repository": "snapcrafters/ddgr",
+        "route": "classify"
+      }
+    ]
+  }
+}
