@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-28T22:07:20.819574702Z",
+  "generated_at": "2026-12-28T22:08:24.164787576Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -10346,20 +10346,17 @@
       "created_at": "2026-12-28T22:01:59Z"
     },
     {
-      "id": "classification-647c208df2e7c7475fea4ef8d942c27d",
+      "id": "classification-61056dc7ca8e8951fb841540c53a873d",
       "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6",
       "repository": "snapcrafters/get-iplayer",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/get-iplayer/actions/runs/52380564929/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 162019706308 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/get-iplayer/actions/runs/52380564929/job/162019706308",
-        "[log line 1, operation 1] 2026-12-28T20:36:49.3748509Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-28T20:36:49.3765154Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-282749b58e49d629904ec9ac27cb8a73/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-28T22:02:14Z"
@@ -32383,15 +32380,67 @@
     {
       "id": "op-classify-282749b58e49d629904ec9ac27cb8a73",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/get-iplayer",
         "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6"
       },
       "created_at": "2026-12-28T22:03:22Z",
-      "updated_at": "2026-12-28T22:03:22Z",
+      "updated_at": "2026-12-28T22:07:33.833718621Z",
+      "completed_at": "2026-12-28T22:07:33.833718621Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 52394706412,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-28T22:07:33.833718621Z",
+          "completed_at": "2026-12-28T22:07:33.833718621Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-2fe26f93abb0ae7811f1c3b4b44c08b1",
+          "member": "public/job-162019706308-prompt.txt",
+          "ref": {
+            "name": "job-162019706308-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 15162,
+            "digest": "sha256:d7f6080fef363325a4b53b21f11e97599b7400ca6499b89b6fa2554c46f0c7dd"
+          }
+        },
+        {
+          "event_id": "evt-2fe26f93abb0ae7811f1c3b4b44c08b1",
+          "member": "public/job-162019706308-session.json",
+          "ref": {
+            "name": "job-162019706308-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 1727,
+            "digest": "sha256:4dab0d77a86dce35bd1132e97133321aad32f886261da81fc4aa2c560e347be2"
+          }
+        },
+        {
+          "event_id": "evt-2fe26f93abb0ae7811f1c3b4b44c08b1",
+          "member": "public/job-162019706308-retry-session.json",
+          "ref": {
+            "name": "job-162019706308-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 6154,
+            "digest": "sha256:97e0b0664ba359443238f6041e3c47c40b923c8c5e83db499d123065b4dce955"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -32412,6 +32461,22 @@
         "head_sha": "7353b387864784642d9925b29b0ad826d1f3d2e6",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:2aa997974274316c9449f8b3a937080ff413043c2f00d459cf4d1c9f12c4cb4b"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-97a6f44d391147a05a95f8a28a76a2b6",
+          "observation_ref": "scan:scan-52394706412:snapcrafters/get-iplayer",
+          "observed_at": "2026-12-28T22:02:14Z",
+          "assessment_id": "classification-647c208df2e7c7475fea4ef8d942c27d",
+          "policy_revision": "triage-v23",
+          "run_id": 52380564929,
+          "run_attempt": 1,
+          "head_sha": "7353b387864784642d9925b29b0ad826d1f3d2e6",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:2aa997974274316c9449f8b3a937080ff413043c2f00d459cf4d1c9f12c4cb4b"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -50735,26 +50800,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-70a2dcb365138391eb8d4a28b557e4aa",
-      "recorded_at": "2026-12-05T20:09:31.221800439Z",
-      "operation_id": "op-auto-apply-0a180e7da5eb31f5e41b058bbde12466",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/flightgear",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-0a180e7da5eb31f5e41b058bbde12466",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47562866172,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47562866172/attempts/1",
-      "reason": "rerun requested for failed attempt 11"
-    },
-    {
       "event_id": "evt-454d1b23febf8232356e0397d7adfc8a",
       "recorded_at": "2026-12-05T20:10:05.029178336Z",
       "operation_id": "op-auto-apply-4c3f75d0eee41639be4546b47686e0ab",
@@ -60078,6 +60123,25 @@
       "kind": "classify",
       "action": "classify.succeeded",
       "repository": "snapcrafters/ddgr",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 52394706412,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/52394706412/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
+    },
+    {
+      "event_id": "evt-2fe26f93abb0ae7811f1c3b4b44c08b1",
+      "recorded_at": "2026-12-28T22:08:24.164787576Z",
+      "operation_id": "op-classify-282749b58e49d629904ec9ac27cb8a73",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/get-iplayer",
       "actor": "github-actions[bot]",
       "status": "succeeded",
       "outcome": "completed",
