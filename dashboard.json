@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-28T22:04:08.08361802Z",
+  "generated_at": "2026-12-28T22:07:20.819574702Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -10330,20 +10330,17 @@
       "created_at": "2026-12-28T22:01:37Z"
     },
     {
-      "id": "classification-1b1fa2571a3460b3a0a811b31975a366",
+      "id": "classification-5afd646aa8233b06665f66fb110f65b1",
       "finding_id": "finding-99a219f88790d5f3356281312b34aa8b",
       "repository": "snapcrafters/ddgr",
       "revision": 0,
-      "classifier_id": "unclassified-job",
+      "classifier_id": "agent:opencode",
       "source_url": "https://github.com/snapcrafters/ddgr/actions/runs/52378803495/attempts/1",
       "disposition": "unknown",
       "confidence": 0,
-      "summary": "The failed job does not have an authoritative recovery or repair decision; review this job.",
+      "summary": "Sandboxed triage did not identify an actionable cause.",
       "evidence": [
-        "Job 162013673181 (🔄 Sync version with upstream): unknown via unclassified. Available evidence did not support a safe automatic classification. https://github.com/snapcrafters/ddgr/actions/runs/52378803495/job/162013673181",
-        "[log line 1, operation 1] 2026-12-28T20:26:33.4611081Z Current runner version: '2.338.2'",
-        "[Omitted log range or operation boundary]",
-        "[log line 2, operation 2] 2026-12-28T20:26:33.4627198Z ##[group]Runner Image Provisioner"
+        "operations/op-classify-7fec1bfc8ba57a88aa52cdf32119541e/state.json"
       ],
       "authoritative": false,
       "created_at": "2026-12-28T22:01:59Z"
@@ -33568,15 +33565,67 @@
     {
       "id": "op-classify-7fec1bfc8ba57a88aa52cdf32119541e",
       "kind": "classify",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Sandboxed triage assessed the reserved failed attempt.",
       "subject": {
         "repository": "snapcrafters/ddgr",
         "finding_id": "finding-99a219f88790d5f3356281312b34aa8b"
       },
       "created_at": "2026-12-28T22:03:22Z",
-      "updated_at": "2026-12-28T22:03:22Z",
+      "updated_at": "2026-12-28T22:06:36.099499699Z",
+      "completed_at": "2026-12-28T22:06:36.099499699Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "classify",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 52394706412,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-28T22:06:36.099499699Z",
+          "completed_at": "2026-12-28T22:06:36.099499699Z"
+        }
+      ],
+      "public_evidence": [
+        {
+          "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+          "member": "public/job-162013673181-prompt.txt",
+          "ref": {
+            "name": "job-162013673181-prompt.txt",
+            "kind": "prompt",
+            "iteration": 0,
+            "size": 15685,
+            "digest": "sha256:b666beb6f3fcb2039d47b3cd6923f49ddea2735a9b7636e420a4b7a3185ea67a"
+          }
+        },
+        {
+          "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+          "member": "public/job-162013673181-session.json",
+          "ref": {
+            "name": "job-162013673181-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 1241,
+            "digest": "sha256:fd97dc2891ecd46b4cd3ac06853a89327467806dd0d3e4ec9e06be6694ca01ca"
+          }
+        },
+        {
+          "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+          "member": "public/job-162013673181-retry-session.json",
+          "ref": {
+            "name": "job-162013673181-retry-session.json",
+            "kind": "session",
+            "iteration": 0,
+            "size": 3046,
+            "digest": "sha256:1293aa7c389b8271af6d172efed62cb3f4291594255f3038bab0222b5136b9c1"
+          }
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -33597,6 +33646,22 @@
         "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
         "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
         "evidence_digest": "sha256:680931f20f18f69b6d4562273934c044cd0fb2625a5640df1d1afb1987cdc8d9"
+      },
+      "classification_result": {
+        "source": {
+          "finding_id": "finding-99a219f88790d5f3356281312b34aa8b",
+          "observation_ref": "scan:scan-52394706412:snapcrafters/ddgr",
+          "observed_at": "2026-12-28T22:01:59Z",
+          "assessment_id": "classification-1b1fa2571a3460b3a0a811b31975a366",
+          "policy_revision": "triage-v23",
+          "run_id": 52378803495,
+          "run_attempt": 1,
+          "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
+          "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+          "evidence_digest": "sha256:680931f20f18f69b6d4562273934c044cd0fb2625a5640df1d1afb1987cdc8d9"
+        },
+        "disposition": "unknown",
+        "confidence": 0
       }
     },
     {
@@ -50670,26 +50735,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-7c2dc4ce6c639785d1236430803e5dc2",
-      "recorded_at": "2026-12-05T20:08:49.529078364Z",
-      "operation_id": "op-auto-apply-a9d279c65d0042d576d4b106683ffb78",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/signal-desktop",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-a9d279c65d0042d576d4b106683ffb78",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47562866172,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47562866172/attempts/1",
-      "reason": "rerun requested for failed attempt 13"
-    },
-    {
       "event_id": "evt-70a2dcb365138391eb8d4a28b557e4aa",
       "recorded_at": "2026-12-05T20:09:31.221800439Z",
       "operation_id": "op-auto-apply-0a180e7da5eb31f5e41b058bbde12466",
@@ -60025,6 +60070,25 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/52394706412/attempts/1"
+    },
+    {
+      "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+      "recorded_at": "2026-12-28T22:07:20.819574702Z",
+      "operation_id": "op-classify-7fec1bfc8ba57a88aa52cdf32119541e",
+      "kind": "classify",
+      "action": "classify.succeeded",
+      "repository": "snapcrafters/ddgr",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 52394706412,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/52394706412/attempts/1",
+      "reason": "Sandboxed triage assessed the reserved failed attempt."
     }
   ]
 }

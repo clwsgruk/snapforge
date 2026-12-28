@@ -3,15 +3,67 @@
   "operation": {
     "id": "op-classify-7fec1bfc8ba57a88aa52cdf32119541e",
     "kind": "classify",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "Sandboxed triage assessed the reserved failed attempt.",
     "subject": {
       "repository": "snapcrafters/ddgr",
       "finding_id": "finding-99a219f88790d5f3356281312b34aa8b"
     },
     "created_at": "2026-12-28T22:03:22Z",
-    "updated_at": "2026-12-28T22:03:22Z",
+    "updated_at": "2026-12-28T22:06:36.099499699Z",
+    "completed_at": "2026-12-28T22:06:36.099499699Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "classify",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52394706412,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-28T22:06:36.099499699Z",
+        "completed_at": "2026-12-28T22:06:36.099499699Z"
+      }
+    ],
+    "public_evidence": [
+      {
+        "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+        "member": "public/job-162013673181-prompt.txt",
+        "ref": {
+          "name": "job-162013673181-prompt.txt",
+          "kind": "prompt",
+          "iteration": 0,
+          "size": 15685,
+          "digest": "sha256:b666beb6f3fcb2039d47b3cd6923f49ddea2735a9b7636e420a4b7a3185ea67a"
+        }
+      },
+      {
+        "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+        "member": "public/job-162013673181-session.json",
+        "ref": {
+          "name": "job-162013673181-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 1241,
+          "digest": "sha256:fd97dc2891ecd46b4cd3ac06853a89327467806dd0d3e4ec9e06be6694ca01ca"
+        }
+      },
+      {
+        "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+        "member": "public/job-162013673181-retry-session.json",
+        "ref": {
+          "name": "job-162013673181-retry-session.json",
+          "kind": "session",
+          "iteration": 0,
+          "size": 3046,
+          "digest": "sha256:1293aa7c389b8271af6d172efed62cb3f4291594255f3038bab0222b5136b9c1"
+        }
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,7 +84,32 @@
       "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
       "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
       "evidence_digest": "sha256:680931f20f18f69b6d4562273934c044cd0fb2625a5640df1d1afb1987cdc8d9"
+    },
+    "classification_result": {
+      "source": {
+        "finding_id": "finding-99a219f88790d5f3356281312b34aa8b",
+        "observation_ref": "scan:scan-52394706412:snapcrafters/ddgr",
+        "observed_at": "2026-12-28T22:01:59Z",
+        "assessment_id": "classification-1b1fa2571a3460b3a0a811b31975a366",
+        "policy_revision": "triage-v23",
+        "run_id": 52378803495,
+        "run_attempt": 1,
+        "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
+        "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+        "evidence_digest": "sha256:680931f20f18f69b6d4562273934c044cd0fb2625a5640df1d1afb1987cdc8d9"
+      },
+      "disposition": "unknown",
+      "confidence": 0
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-9d2a0422d2005adfeb337d8eda89077c",
+      "payload_digest": "sha256:657a875df1290f253004ad7fadf3cba07b6b5d2c3d4de3809dfdf81c8ad62669",
+      "occurred_at": "2026-12-28T22:06:36.099499699Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-9d2a0422d2005adfeb337d8eda89077c"
 }
