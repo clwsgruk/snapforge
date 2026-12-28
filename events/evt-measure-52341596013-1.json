@@ -1,0 +1,24 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "event_id": "evt-measure-52341596013-1",
+  "payload_digest": "sha256:c1f07687fea72614df845435e1455419c1606c1e45a5c495d562245552e64850",
+  "accepted": true,
+  "entry": {
+    "event_id": "evt-measure-52341596013-1",
+    "recorded_at": "2026-12-28T16:55:46.007957668Z",
+    "operation_id": "op-measure-52341596013",
+    "kind": "measure",
+    "action": "measure.succeeded",
+    "actor": "clwsgruk",
+    "status": "succeeded",
+    "outcome": "completed",
+    "run": {
+      "repository": "clwsgruk/snapforge",
+      "workflow": "maintenance.yml",
+      "run_id": 52341596013,
+      "run_attempt": 1
+    },
+    "url": "https://github.com/clwsgruk/snapforge/actions/runs/52341596013/attempts/1",
+    "reason": "Measured data head 3c9773a66e08d4ed33c5e7713e4132ffb2d1736e: 3433 files, 1073 commits, 11299967 reachable bytes"
+  }
+}

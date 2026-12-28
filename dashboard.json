@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-28T14:06:21.138135465Z",
+  "generated_at": "2026-12-28T16:55:46.007957668Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -34,16 +34,16 @@
     "complete_repositories": 39
   },
   "latest_measurement": {
-    "measured_at": "2026-12-21T15:43:20.490575323Z",
+    "measured_at": "2026-12-28T16:54:57.741176236Z",
     "measure": {
-      "head_sha": "cf94f03c0573d064535ca83ed786a185ad763332",
-      "tree_bytes": 12083870,
-      "dashboard_bytes": 1914893,
-      "reachable_history_bytes": 7218873,
-      "weekly_growth_bytes": 2785601,
-      "file_count": 2662,
-      "commit_count": 825,
-      "snapshot_fetch_ms": 373
+      "head_sha": "3c9773a66e08d4ed33c5e7713e4132ffb2d1736e",
+      "tree_bytes": 15721909,
+      "dashboard_bytes": 2234933,
+      "reachable_history_bytes": 11299967,
+      "weekly_growth_bytes": 3096795,
+      "file_count": 3433,
+      "commit_count": 1073,
+      "snapshot_fetch_ms": 188
     },
     "snapshot_over_limit": false,
     "history_over_limit": false
@@ -35320,6 +35320,32 @@
       ]
     },
     {
+      "id": "op-measure-52341596013",
+      "kind": "measure",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "Measured data head 3c9773a66e08d4ed33c5e7713e4132ffb2d1736e: 3433 files, 1073 commits, 11299967 reachable bytes",
+      "created_at": "2026-12-28T16:54:57.741176236Z",
+      "updated_at": "2026-12-28T16:54:57.741176236Z",
+      "completed_at": "2026-12-28T16:54:57.741176236Z",
+      "operator_retry_allowed": false,
+      "phases": [
+        {
+          "name": "measure",
+          "job": "maintenance.yml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "maintenance.yml",
+            "run_id": 52341596013,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-28T16:54:57.741176236Z",
+          "completed_at": "2026-12-28T16:54:57.741176236Z"
+        }
+      ]
+    },
+    {
       "id": "op-repair-auto-4c2a92235c715e5e8c93a886e2eb4a81",
       "kind": "repair",
       "status": "succeeded",
@@ -50224,26 +50250,6 @@
   ],
   "audit": [
     {
-      "event_id": "evt-bee37af9856943a9654ad3f64754e54f",
-      "recorded_at": "2026-12-05T16:08:07.394561908Z",
-      "operation_id": "op-auto-apply-c92d3b54a388ee6d924f69809847b149",
-      "kind": "apply",
-      "action": "apply.succeeded",
-      "repository": "snapcrafters/flightgear",
-      "actor": "github-actions[bot]",
-      "status": "succeeded",
-      "outcome": "completed",
-      "request_id": "req-auto-c92d3b54a388ee6d924f69809847b149",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47539495631,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47539495631/attempts/1",
-      "reason": "rerun requested for failed attempt 10"
-    },
-    {
       "event_id": "evt-f8dc121697835cf02d93828e3dcc0470",
       "recorded_at": "2026-12-05T16:08:43.768318121Z",
       "operation_id": "op-auto-apply-21375d23bf3f7c792ec2a3ee62ed5968",
@@ -59586,6 +59592,24 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/52310416966/attempts/1"
+    },
+    {
+      "event_id": "evt-measure-52341596013-1",
+      "recorded_at": "2026-12-28T16:55:46.007957668Z",
+      "operation_id": "op-measure-52341596013",
+      "kind": "measure",
+      "action": "measure.succeeded",
+      "actor": "clwsgruk",
+      "status": "succeeded",
+      "outcome": "completed",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "maintenance.yml",
+        "run_id": 52341596013,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/52341596013/attempts/1",
+      "reason": "Measured data head 3c9773a66e08d4ed33c5e7713e4132ffb2d1736e: 3433 files, 1073 commits, 11299967 reachable bytes"
     }
   ]
 }
