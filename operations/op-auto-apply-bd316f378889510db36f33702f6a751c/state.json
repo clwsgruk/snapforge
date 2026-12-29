@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-bd316f378889510db36f33702f6a751c",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "FYI comment posted after cooldown and participation checks",
     "subject": {
       "repository": "snapcrafters/android-studio-canary",
       "finding_id": "finding-9c725bb94f8d5432cdd753de7a53799f",
@@ -19,9 +21,33 @@
       "expected_binding": "sha256:143a81aac65c285cda69703e6f5da9987139b91a2a4ba73421c04e6377a24d93"
     },
     "created_at": "2026-12-29T21:17:09.40869816Z",
-    "updated_at": "2026-12-29T21:17:09.40869816Z",
+    "updated_at": "2026-12-29T21:17:57.996451169Z",
+    "completed_at": "2026-12-29T21:17:57.996451169Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52614949452,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-29T21:17:57.996451169Z",
+        "completed_at": "2026-12-29T21:17:57.996451169Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "comment",
+        "repository": "snapcrafters/android-studio-canary",
+        "url": "https://github.com/snapcrafters/android-studio-canary/issues/55",
+        "number": 55,
+        "recorded_at": "2026-12-29T21:17:57.996451169Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +58,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-345471b250e2b1627b2cd3ded477f9e7",
+      "payload_digest": "sha256:5f2d40ebab301c8f613335686a6deda4460c769614810f18a2e88af44d9f188b",
+      "occurred_at": "2026-12-29T21:17:57.996451169Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-345471b250e2b1627b2cd3ded477f9e7"
 }

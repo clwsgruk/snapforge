@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-29T21:17:09.40869816Z",
+  "generated_at": "2026-12-29T21:18:47.701735124Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -27538,7 +27538,9 @@
     {
       "id": "op-auto-apply-bd316f378889510db36f33702f6a751c",
       "kind": "apply",
-      "status": "pending",
+      "status": "succeeded",
+      "outcome": "completed",
+      "reason": "FYI comment posted after cooldown and participation checks",
       "subject": {
         "repository": "snapcrafters/android-studio-canary",
         "finding_id": "finding-9c725bb94f8d5432cdd753de7a53799f",
@@ -27554,9 +27556,33 @@
         "expected_binding": "sha256:143a81aac65c285cda69703e6f5da9987139b91a2a4ba73421c04e6377a24d93"
       },
       "created_at": "2026-12-29T21:17:09.40869816Z",
-      "updated_at": "2026-12-29T21:17:09.40869816Z",
+      "updated_at": "2026-12-29T21:17:57.996451169Z",
+      "completed_at": "2026-12-29T21:17:57.996451169Z",
       "operator_retry_allowed": false,
-      "phases": [],
+      "phases": [
+        {
+          "name": "apply",
+          "job": "monitor.yaml",
+          "status": "success",
+          "run": {
+            "repository": "clwsgruk/snapforge",
+            "workflow": "monitor.yaml",
+            "run_id": 52614949452,
+            "run_attempt": 1
+          },
+          "started_at": "2026-12-29T21:17:57.996451169Z",
+          "completed_at": "2026-12-29T21:17:57.996451169Z"
+        }
+      ],
+      "receipts": [
+        {
+          "effect": "comment",
+          "repository": "snapcrafters/android-studio-canary",
+          "url": "https://github.com/snapcrafters/android-studio-canary/issues/55",
+          "number": 55,
+          "recorded_at": "2026-12-29T21:17:57.996451169Z"
+        }
+      ],
       "owner": {
         "run": {
           "repository": "clwsgruk/snapforge",
@@ -44823,7 +44849,7 @@
       "operation_id": "op-scan-52614949452",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio-canary` on channel `latest/candidate`",
-      "state": "submitted",
+      "state": "acknowledged",
       "request_id": "req-auto-bd316f378889510db36f33702f6a751c",
       "submitted_at": "2026-12-29T21:17:09.40869816Z",
       "binding_hash": "sha256:143a81aac65c285cda69703e6f5da9987139b91a2a4ba73421c04e6377a24d93",
@@ -52102,23 +52128,6 @@
     }
   ],
   "audit": [
-    {
-      "event_id": "evt-587786e7a90cbeca6d1aeff8d8084184",
-      "recorded_at": "2026-12-06T03:18:41.624689629Z",
-      "operation_id": "op-scan-47602335581",
-      "kind": "scan",
-      "action": "scan.succeeded",
-      "actor": "clwsgruk",
-      "status": "succeeded",
-      "outcome": "completed",
-      "run": {
-        "repository": "clwsgruk/snapforge",
-        "workflow": "monitor.yaml",
-        "run_id": 47602335581,
-        "run_attempt": 1
-      },
-      "url": "https://github.com/clwsgruk/snapforge/actions/runs/47602335581/attempts/1"
-    },
     {
       "event_id": "evt-726463422b047b89e53001a49cecbc81",
       "recorded_at": "2026-12-06T03:29:09.383042068Z",
@@ -61439,6 +61448,26 @@
         "run_attempt": 1
       },
       "url": "https://github.com/clwsgruk/snapforge/actions/runs/52614949452/attempts/1"
+    },
+    {
+      "event_id": "evt-345471b250e2b1627b2cd3ded477f9e7",
+      "recorded_at": "2026-12-29T21:18:47.701735124Z",
+      "operation_id": "op-auto-apply-bd316f378889510db36f33702f6a751c",
+      "kind": "apply",
+      "action": "apply.succeeded",
+      "repository": "snapcrafters/android-studio-canary",
+      "actor": "github-actions[bot]",
+      "status": "succeeded",
+      "outcome": "completed",
+      "request_id": "req-auto-bd316f378889510db36f33702f6a751c",
+      "run": {
+        "repository": "clwsgruk/snapforge",
+        "workflow": "monitor.yaml",
+        "run_id": 52614949452,
+        "run_attempt": 1
+      },
+      "url": "https://github.com/clwsgruk/snapforge/actions/runs/52614949452/attempts/1",
+      "reason": "FYI comment posted after cooldown and participation checks"
     }
   ]
 }
