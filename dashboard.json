@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-29T16:03:53.088705462Z",
+  "generated_at": "2026-12-29T16:04:48.381435936Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -20771,6 +20771,38 @@
           "repository": "clwsgruk/snapforge",
           "workflow": "monitor.yaml",
           "run_id": 48982900319,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
+      "id": "op-auto-apply-706eb8da1ad317234f8167a11fdf21cf",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "finding_id": "finding-cf15f9def2652ed0135b283486979a13",
+        "action_id": "action-scan-411f1a942ebc5e7721893d72d70ea724"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-52558695891"
+      },
+      "request_id": "req-auto-706eb8da1ad317234f8167a11fdf21cf",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-411f1a942ebc5e7721893d72d70ea724",
+        "expected_binding": "sha256:411f1a942ebc5e7721893d72d70ea72432c1043563122943195faab533476266"
+      },
+      "created_at": "2026-12-29T16:04:48.381435936Z",
+      "updated_at": "2026-12-29T16:04:48.381435936Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52558695891,
           "run_attempt": 1
         },
         "ref": "refs/heads/main"
@@ -45721,7 +45753,9 @@
       "operation_id": "op-scan-52558695891",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release ffmpeg-2404-sdk to candidate failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-706eb8da1ad317234f8167a11fdf21cf",
+      "submitted_at": "2026-12-29T16:04:48.381435936Z",
       "binding_hash": "sha256:411f1a942ebc5e7721893d72d70ea72432c1043563122943195faab533476266",
       "created_at": "2026-12-27T05:47:29Z",
       "evidence_stale": false,
