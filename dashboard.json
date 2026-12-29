@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-29T21:16:12.877198411Z",
+  "generated_at": "2026-12-29T21:17:09.40869816Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -27536,6 +27536,38 @@
       }
     },
     {
+      "id": "op-auto-apply-bd316f378889510db36f33702f6a751c",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/android-studio-canary",
+        "finding_id": "finding-9c725bb94f8d5432cdd753de7a53799f",
+        "action_id": "action-scan-143a81aac65c285cda69703e6f5da998"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-52614949452"
+      },
+      "request_id": "req-auto-bd316f378889510db36f33702f6a751c",
+      "intent": {
+        "action": "notify",
+        "subject_id": "action-scan-143a81aac65c285cda69703e6f5da998",
+        "expected_binding": "sha256:143a81aac65c285cda69703e6f5da9987139b91a2a4ba73421c04e6377a24d93"
+      },
+      "created_at": "2026-12-29T21:17:09.40869816Z",
+      "updated_at": "2026-12-29T21:17:09.40869816Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52614949452,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-beba71aeffa08f362cb0cd4045f4e3d7",
       "kind": "apply",
       "status": "succeeded",
@@ -44791,7 +44823,9 @@
       "operation_id": "op-scan-52614949452",
       "title": "Notify the operator",
       "summary": "Call for testing `android-studio-canary` on channel `latest/candidate`",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-bd316f378889510db36f33702f6a751c",
+      "submitted_at": "2026-12-29T21:17:09.40869816Z",
       "binding_hash": "sha256:143a81aac65c285cda69703e6f5da9987139b91a2a4ba73421c04e6377a24d93",
       "created_at": "2026-12-28T22:01:44Z",
       "evidence_stale": false,
