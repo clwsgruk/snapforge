@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 18179472658,
+    "payload_digest": "sha256:2f2cbbb9a812d0f749bc40c992182264b166b47039ae4d20dd9751ef05f7e77a",
+    "operation_id": "op-scan-52602321678",
+    "phase": "scan",
+    "run_id": 52602321678,
+    "run_attempt": 1
+  },
+  "event_id": "evt-a6bf3e2a9eaf57f5c797726563b4e175",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-db821fb688e241430cf11d1eb75235b9",
+        "repository": "snapcrafters/ddgr",
+        "route": "classify"
+      }
+    ]
+  }
+}
