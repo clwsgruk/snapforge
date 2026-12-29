@@ -1,0 +1,301 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-1f3e99d445d732e7fec227350d77c07b",
+  "operation_id": "op-scan-52521544003",
+  "kind": "scan",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 52521544003,
+    "run_attempt": 1
+  },
+  "status": "succeeded",
+  "outcome": "completed",
+  "occurred_at": "2026-12-29T12:36:27Z",
+  "operator_retry_allowed": false,
+  "scan_result": {
+    "id": "scan-52521544003",
+    "inventory": {
+      "source": "https://github.com/snapcrafters/tokenator/blob/HEAD/tokenator.yaml",
+      "digest": "sha256:37e39844fe7a67f35c47ffe63635fd54309dd126e7ff5cb0c96438c13f88bbd9",
+      "fetched_at": "2026-12-29T12:34:31Z"
+    },
+    "expected_repositories": [
+      "snapcrafters/alacritty",
+      "snapcrafters/android-studio",
+      "snapcrafters/android-studio-canary",
+      "snapcrafters/arduino",
+      "snapcrafters/audacity",
+      "snapcrafters/axel",
+      "snapcrafters/codespell",
+      "snapcrafters/cumulonimbus",
+      "snapcrafters/ddgr",
+      "snapcrafters/discord",
+      "snapcrafters/eclipse",
+      "snapcrafters/ffmpeg-2204-sdk",
+      "snapcrafters/ffmpeg-2404-sdk",
+      "snapcrafters/flightgear",
+      "snapcrafters/get-iplayer",
+      "snapcrafters/ghvmctl",
+      "snapcrafters/helm",
+      "snapcrafters/inadyn",
+      "snapcrafters/jenkins",
+      "snapcrafters/luanti",
+      "snapcrafters/mattermost-desktop",
+      "snapcrafters/mosaic",
+      "snapcrafters/mumble",
+      "snapcrafters/mutt",
+      "snapcrafters/nano",
+      "snapcrafters/obs-studio",
+      "snapcrafters/opentyrian",
+      "snapcrafters/pogo",
+      "snapcrafters/pyradio",
+      "snapcrafters/ruff",
+      "snapcrafters/scummvm",
+      "snapcrafters/signal-desktop",
+      "snapcrafters/simplenote",
+      "snapcrafters/sublime-merge",
+      "snapcrafters/sublime-text",
+      "snapcrafters/terraform",
+      "snapcrafters/terragrunt",
+      "snapcrafters/webkitgtk-sdk",
+      "snapcrafters/xonotic"
+    ],
+    "repositories": [
+      {
+        "repository": "snapcrafters/alacritty",
+        "digest": "sha256:d3a6329653019a3837f4a4b6e23bed73ac36d448c708f66ce336f110cc51d5bb",
+        "collected_at": "2026-12-29T12:34:32Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/android-studio",
+        "digest": "sha256:1547de68ab3822f47198a0ee505ca4a3fb9796b975ada54f3585251db8daecf2",
+        "collected_at": "2026-12-29T12:34:37Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/android-studio-canary",
+        "digest": "sha256:b7e88b6a8ea03c70738e92cedf90373b5783234b8445068205db8d9977beb118",
+        "collected_at": "2026-12-29T12:34:41Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/arduino",
+        "digest": "sha256:0b7ab21a0f671dfe5308e7c38aa35acd65f12ef103a078528b61fb9721d27a0f",
+        "collected_at": "2026-12-29T12:34:44Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/audacity",
+        "digest": "sha256:72a6cbdcf6515fec385c9495abd57991993383ede3cbd42cf619255755046631",
+        "collected_at": "2026-12-29T12:34:46Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/axel",
+        "digest": "sha256:170d285f14cf3b99ef635e2654513b9f136f91204aa11199fcbd01e0d746745b",
+        "collected_at": "2026-12-29T12:34:49Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/codespell",
+        "digest": "sha256:edfe2639e11af3a513da944a95deb6b86a4876adad1c589f1cf5b524ed2f0df9",
+        "collected_at": "2026-12-29T12:34:52Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/cumulonimbus",
+        "digest": "sha256:df2a0d7cbbf4385da4b53ac1ca20b059ccd05a1ef8dba2a16d83ac09703094ae",
+        "collected_at": "2026-12-29T12:34:54Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/ddgr",
+        "digest": "sha256:c965535164ac605a954af19bd9688c057d4efedb85f9f28f6ce955a1119934b7",
+        "collected_at": "2026-12-29T12:34:57Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/discord",
+        "digest": "sha256:4b2d7240fe28bf658bca8ea5d12fe98e37efd6086f596540815128c7ea5e8c33",
+        "collected_at": "2026-12-29T12:35:01Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/eclipse",
+        "digest": "sha256:0291ea53ccc85691a6ce609acc8566deaef402ab08cca1190e82ad889151f249",
+        "collected_at": "2026-12-29T12:35:04Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/ffmpeg-2204-sdk",
+        "digest": "sha256:ee1eb3fe31c2d84b0f240bd22be8c419872909f0cd02fd0b045fe38645726e29",
+        "collected_at": "2026-12-29T12:35:04Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/ffmpeg-2404-sdk",
+        "digest": "sha256:f5b7f1c4fe306230b2b29b3e6c27ea1f2a635b276bc7268e1f2dee4cf5530cc6",
+        "collected_at": "2026-12-29T12:35:08Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/flightgear",
+        "digest": "sha256:632ef7049c1789d2d6983a9d95ce6e0a18765beadb66ebbd8603d321c64ad935",
+        "collected_at": "2026-12-29T12:35:11Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/get-iplayer",
+        "digest": "sha256:ddc3aa30b95d5f08cd016f24590742439cfcd44b854e6c697d44dfe00348bd06",
+        "collected_at": "2026-12-29T12:35:15Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/ghvmctl",
+        "digest": "sha256:b9cef0c31458867afeeb3fae1a05d2394fb6e1ad88fa3bc2985154d417e32e66",
+        "collected_at": "2026-12-29T12:35:19Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/helm",
+        "digest": "sha256:e6e6d142bd3eb9c67af1e32028bc922f77261683d443efc45e535be15b95c172",
+        "collected_at": "2026-12-29T12:35:21Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/inadyn",
+        "digest": "sha256:8483b87e7c4f3a22047a48a0f136e1e208f045606831976141fbd339fb9d099a",
+        "collected_at": "2026-12-29T12:35:24Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/jenkins",
+        "digest": "sha256:83d7f5fddefc082307f7b522daf9fe5f604bf4fe70798796a8af1e50e206730e",
+        "collected_at": "2026-12-29T12:35:27Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/luanti",
+        "digest": "sha256:c9d539281a4b97893fbe13ecf5be289d038f259adcecb6ac589c551b13403a78",
+        "collected_at": "2026-12-29T12:35:29Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/mattermost-desktop",
+        "digest": "sha256:a27aff8994b7d4174f1f261d57f6d4068a04751b9e396b4f9dd7cbfdc9fc4af3",
+        "collected_at": "2026-12-29T12:35:33Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/mosaic",
+        "digest": "sha256:835fc4a20b9001b5645cea9d45e200e05c9ce7d7e1a920f0cb3322748b8bc7fe",
+        "collected_at": "2026-12-29T12:35:36Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/mumble",
+        "digest": "sha256:e9be383739872b4c69c2549e4bfcaea15e84671275f31b7bce0a7b1cc8704b86",
+        "collected_at": "2026-12-29T12:35:37Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/mutt",
+        "digest": "sha256:6a9486204f4d676c4800ccf1fc42be103bb7c15ab1a7b59db1e01daaf6d8099b",
+        "collected_at": "2026-12-29T12:35:40Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/nano",
+        "digest": "sha256:2e672cc68bb8680114910671dff3da95543e9195e415cfacd7ff2b0e08f1bca6",
+        "collected_at": "2026-12-29T12:35:43Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/obs-studio",
+        "digest": "sha256:9a62c911187956762c9fe7bc77d028354dff7342506803284f88284067d68fc9",
+        "collected_at": "2026-12-29T12:35:45Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/opentyrian",
+        "digest": "sha256:0451fcef5e826e9d581206bb6d6a94c52f27d11198033fc1e8c47ab186ed6991",
+        "collected_at": "2026-12-29T12:35:49Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/pogo",
+        "digest": "sha256:af9d2319160cb6dd7c204e1b90357d2600291e4aca1c19cd00a4d2b8ee9a4918",
+        "collected_at": "2026-12-29T12:35:51Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/pyradio",
+        "digest": "sha256:93ca4df8d3f50ad159f2b1a8f8f14cbea46a0d4be9f570842044871860b833da",
+        "collected_at": "2026-12-29T12:35:54Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/ruff",
+        "digest": "sha256:30c0dfe76c0bc6814234c037e6c4bf5f91ff0b5c747944514ea3f0b69ceacb30",
+        "collected_at": "2026-12-29T12:35:57Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/scummvm",
+        "digest": "sha256:bdab6f8927aaa6a4914f5c1ff30f470cc4c913cfb2bf757bf3d1e91327a30fd5",
+        "collected_at": "2026-12-29T12:36:00Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/signal-desktop",
+        "digest": "sha256:b5747a43d485b208384b64116f8808209fb1c97cbdcba513cd4fc60245711ae7",
+        "collected_at": "2026-12-29T12:36:02Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/simplenote",
+        "digest": "sha256:3e16faf690bbd9e84adcbc584e17799f2c5b7d9154b3e7d713ad4681c44fd13e",
+        "collected_at": "2026-12-29T12:36:06Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/sublime-merge",
+        "digest": "sha256:d66cccd60189846c2728bf4f10f822629a076c9784e411d8947c41f7c5b9e958",
+        "collected_at": "2026-12-29T12:36:09Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/sublime-text",
+        "digest": "sha256:d9de1833d6332bd6ce683eadc13660a10b87ef3af5cc239013b74fc6439f9bab",
+        "collected_at": "2026-12-29T12:36:11Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/terraform",
+        "digest": "sha256:464e50240c226e25f9ea9b513cfdd1e211bb6244274a5cc6def24c9860927288",
+        "collected_at": "2026-12-29T12:36:14Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/terragrunt",
+        "digest": "sha256:b8e23922571c4054ae46b5372372826b001a93525254031d25d46478e71422b9",
+        "collected_at": "2026-12-29T12:36:17Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/webkitgtk-sdk",
+        "digest": "sha256:dac03d241c0ebe41ba58ed3b5e7709ac35eea8b6540212e851aeca2f9ac9b757",
+        "collected_at": "2026-12-29T12:36:21Z",
+        "complete": true
+      },
+      {
+        "repository": "snapcrafters/xonotic",
+        "digest": "sha256:5137f0db00301e212f4a415242634c864b58586bc784be4a0e9c5a87967e731a",
+        "collected_at": "2026-12-29T12:36:24Z",
+        "complete": true
+      }
+    ]
+  }
+}
