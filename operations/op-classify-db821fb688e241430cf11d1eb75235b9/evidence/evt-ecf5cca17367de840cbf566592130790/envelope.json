@@ -1,0 +1,61 @@
+{
+  "schema_version": "snapforge-operation-envelope-v2",
+  "event_id": "evt-ecf5cca17367de840cbf566592130790",
+  "operation_id": "op-classify-db821fb688e241430cf11d1eb75235b9",
+  "kind": "classify",
+  "run": {
+    "repository": "clwsgruk/snapforge",
+    "workflow": "monitor.yaml",
+    "run_id": 52602321678,
+    "run_attempt": 1
+  },
+  "status": "succeeded",
+  "outcome": "completed",
+  "reason": "Sandboxed triage assessed the reserved failed attempt.",
+  "occurred_at": "2026-12-29T20:06:50.029792356Z",
+  "subject": {
+    "repository": "snapcrafters/ddgr",
+    "finding_id": "finding-99a219f88790d5f3356281312b34aa8b"
+  },
+  "operator_retry_allowed": false,
+  "actor": "github-actions[bot]",
+  "classification": {
+    "source": {
+      "finding_id": "finding-99a219f88790d5f3356281312b34aa8b",
+      "observation_ref": "scan:scan-52602321678:snapcrafters/ddgr",
+      "observed_at": "2026-12-29T20:01:58Z",
+      "assessment_id": "classification-1819536fa2d1610e0150d1eece0e2a27",
+      "policy_revision": "triage-v23",
+      "run_id": 52576579077,
+      "run_attempt": 1,
+      "head_sha": "21b831cee959e71e5540b09a222bd009744e90cf",
+      "workflow_path": ".github/workflows/sync-version-with-upstream.yml",
+      "evidence_digest": "sha256:3f2baf159c92b6ff1ff18e9c4a15bc3c29a6f1fcf2416ec1bb49f08b7032ace6"
+    },
+    "disposition": "unknown",
+    "confidence": 0
+  },
+  "public_evidence": [
+    {
+      "name": "job-162682229567-prompt.txt",
+      "kind": "prompt",
+      "iteration": 0,
+      "size": 15685,
+      "digest": "sha256:51baa0957f16337211a9f5f631ebd3469224ed1cff2c56b23762db55e9a803de"
+    },
+    {
+      "name": "job-162682229567-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 1122,
+      "digest": "sha256:23279952e81f5e3d85fc32eab231d43445640e9f1173cec7ff6772ce5676f5c8"
+    },
+    {
+      "name": "job-162682229567-retry-session.json",
+      "kind": "session",
+      "iteration": 0,
+      "size": 4352,
+      "digest": "sha256:91a098b660552c1543af680474ace08665fe9700b7fa9882417df1fda9ce3311"
+    }
+  ]
+}
