@@ -1,7 +1,7 @@
 {
   "schema_version": "snapforge-dashboard-v2",
   "initialized_at": "2026-12-03T15:50:46.890747484Z",
-  "generated_at": "2026-12-30T11:56:37.415230758Z",
+  "generated_at": "2026-12-30T11:57:38.11861468Z",
   "application_version": "bdbd6b1b7427041281e904bc08dcc90cdaa42df2",
   "schedule": {
     "cron": "17 */2 * * *",
@@ -29430,6 +29430,38 @@
       }
     },
     {
+      "id": "op-auto-apply-d38f3146089f1bceb6a2ed0207a676ab",
+      "kind": "apply",
+      "status": "pending",
+      "subject": {
+        "repository": "snapcrafters/ruff",
+        "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
+        "action_id": "action-scan-31f3bd6f70197aea46b1a0b86a435871"
+      },
+      "lineage": {
+        "parent_operation_id": "op-scan-52744425981"
+      },
+      "request_id": "req-auto-d38f3146089f1bceb6a2ed0207a676ab",
+      "intent": {
+        "action": "rerun",
+        "subject_id": "action-scan-31f3bd6f70197aea46b1a0b86a435871",
+        "expected_binding": "sha256:31f3bd6f70197aea46b1a0b86a4358713751f7ec3db05dee486fe753cd83ffcb"
+      },
+      "created_at": "2026-12-30T11:57:38.11861468Z",
+      "updated_at": "2026-12-30T11:57:38.11861468Z",
+      "operator_retry_allowed": false,
+      "phases": [],
+      "owner": {
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 52744425981,
+          "run_attempt": 1
+        },
+        "ref": "refs/heads/main"
+      }
+    },
+    {
       "id": "op-auto-apply-d3bd18a46b44a93666444c4772455024",
       "kind": "apply",
       "status": "succeeded",
@@ -46073,7 +46105,9 @@
       "operation_id": "op-scan-52744425981",
       "title": "Rerun the failed workflow",
       "summary": "Workflow Release failed",
-      "state": "pending",
+      "state": "submitted",
+      "request_id": "req-auto-d38f3146089f1bceb6a2ed0207a676ab",
+      "submitted_at": "2026-12-30T11:57:38.11861468Z",
       "binding_hash": "sha256:31f3bd6f70197aea46b1a0b86a4358713751f7ec3db05dee486fe753cd83ffcb",
       "created_at": "2026-12-18T23:44:32Z",
       "evidence_stale": false,
