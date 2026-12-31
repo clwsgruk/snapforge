@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-c53ce827988cdd2cd070fe96cf117a0e",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 1",
     "subject": {
       "repository": "snapcrafters/helm",
       "finding_id": "finding-c5a40d9a9ded9c0087332c2e4b0c6c45",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:63ccbf37c16b44bce6402eca6d7c1492f48a5b2c85b4608d241101c832d20669"
     },
     "created_at": "2026-12-31T17:58:03.734629904Z",
-    "updated_at": "2026-12-31T17:58:03.734629904Z",
+    "updated_at": "2026-12-31T17:58:45.740416885Z",
+    "completed_at": "2026-12-31T17:58:45.740416885Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 53012227300,
+          "run_attempt": 1
+        },
+        "started_at": "2026-12-31T17:58:45.740416885Z",
+        "completed_at": "2026-12-31T17:58:45.740416885Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/helm",
+        "url": "https://github.com/snapcrafters/helm/actions/runs/53009176700/attempts/1",
+        "target_run": {
+          "repository": "snapcrafters/helm",
+          "run_id": 53009176700,
+          "run_attempt": 1
+        },
+        "recorded_at": "2026-12-31T17:58:45.740416885Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-20339e83de915ed9814f5205617028bd",
+      "payload_digest": "sha256:02b1f64a46ab529fc03cd5d8c6390da6b472c8f037cb71bbbda7fc58c74feda7",
+      "occurred_at": "2026-12-31T17:58:45.740416885Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-20339e83de915ed9814f5205617028bd"
 }
