@@ -1,0 +1,23 @@
+{
+  "schema_version": "snapforge-record-v2",
+  "handoff": {
+    "artifact_id": 18422915920,
+    "payload_digest": "sha256:92abce5332cb1f935f032ce4ade7527cde7e582f14a9f96cbad9a51e717f7d36",
+    "operation_id": "op-scan-53191800790",
+    "phase": "scan",
+    "run_id": 53191800790,
+    "run_attempt": 1
+  },
+  "event_id": "evt-f9e18e6746c28880e7a7158a510a1053",
+  "outcome": "completed",
+  "accepted": true,
+  "classifications": {
+    "include": [
+      {
+        "id": "op-classify-039a1998039e6fe45ae31f361348c6c8",
+        "repository": "snapcrafters/pogo",
+        "route": "classify"
+      }
+    ]
+  }
+}
