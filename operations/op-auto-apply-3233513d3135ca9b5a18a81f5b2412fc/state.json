@@ -3,7 +3,9 @@
   "operation": {
     "id": "op-auto-apply-3233513d3135ca9b5a18a81f5b2412fc",
     "kind": "apply",
-    "status": "pending",
+    "status": "succeeded",
+    "outcome": "completed",
+    "reason": "rerun requested for failed attempt 45",
     "subject": {
       "repository": "snapcrafters/ruff",
       "finding_id": "finding-6c2d121dff32bbcfe01c883b80eae8f4",
@@ -19,9 +21,37 @@
       "expected_binding": "sha256:b8bd0881d8ffc2930f5bc2c5c086d43345b44ccd3c30d9094b1c8c3dd0a41d6b"
     },
     "created_at": "2027-01-01T14:04:49.616128589Z",
-    "updated_at": "2027-01-01T14:04:49.616128589Z",
+    "updated_at": "2027-01-01T14:05:28.380387214Z",
+    "completed_at": "2027-01-01T14:05:28.380387214Z",
     "operator_retry_allowed": false,
-    "phases": [],
+    "phases": [
+      {
+        "name": "apply",
+        "job": "monitor.yaml",
+        "status": "success",
+        "run": {
+          "repository": "clwsgruk/snapforge",
+          "workflow": "monitor.yaml",
+          "run_id": 53148694136,
+          "run_attempt": 1
+        },
+        "started_at": "2027-01-01T14:05:28.380387214Z",
+        "completed_at": "2027-01-01T14:05:28.380387214Z"
+      }
+    ],
+    "receipts": [
+      {
+        "effect": "rerun",
+        "repository": "snapcrafters/ruff",
+        "url": "https://github.com/snapcrafters/ruff/actions/runs/50335402964/attempts/45",
+        "target_run": {
+          "repository": "snapcrafters/ruff",
+          "run_id": 50335402964,
+          "run_attempt": 45
+        },
+        "recorded_at": "2027-01-01T14:05:28.380387214Z"
+      }
+    ],
     "owner": {
       "run": {
         "repository": "clwsgruk/snapforge",
@@ -32,5 +62,14 @@
       "ref": "refs/heads/main"
     }
   },
-  "events": []
+  "events": [
+    {
+      "event_id": "evt-710e73514f625cd083b1f77d4c7e3c72",
+      "payload_digest": "sha256:87674ad56ccab9017e7f077520c06768ed4ef083d051c0c02b95dc057de0d9fa",
+      "occurred_at": "2027-01-01T14:05:28.380387214Z",
+      "status": "succeeded",
+      "outcome": "completed"
+    }
+  ],
+  "terminal_event_id": "evt-710e73514f625cd083b1f77d4c7e3c72"
 }
